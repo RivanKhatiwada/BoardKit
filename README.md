@@ -7,7 +7,7 @@ Reports are created in your browser and stored on your device. An optional Cloud
 ## What’s included
 
 - A responsive event report form with required-field validation, repeatable guest details, and a live report preview.
-- A required club letterhead, using either your own image or a locally saved club name, emblem, and district/tagline.
+- A required full-page club letterhead image, with report content composed into its open area and repeated for each printed page.
 - A photo gallery that requires at least three images before printing or exporting to PDF.
 - Print styling designed for readable, paginated reports without watermarks.
 - An installable PWA with a basic offline shell.
@@ -42,7 +42,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Astro prints the local URL, usually `http://localhost:4321`. Drafts and club letterhead settings remain in this browser on this device. They are not synced or backed up. Use **Print / Save PDF** to print or save a completed report.
+Astro prints the local URL, usually `http://localhost:4321`. Upload a full-page club letterhead image before exporting. Drafts, letterhead, and photos remain in this browser on this device. They are not synced or backed up. Use **Print / Save PDF** to print or save a completed report.
 
 Useful commands:
 
@@ -69,7 +69,7 @@ The static app does not expose a Workers AI credential. Deploy the Worker as a s
 5. Copy the deployed Worker URL (for example, `https://boardkit-ai.<account>.workers.dev`) to `PUBLIC_AI_PROXY_URL` in `.env` for local frontend development. For a static production build, provide the same variable to the build command/environment, for example `PUBLIC_AI_PROXY_URL=https://boardkit-ai.<account>.workers.dev npm run build`. Rebuild and redeploy the site after changing it.
 6. Smoke test from an allowed origin by sending a JSON `POST` to `/api/polish` with `Content-Type: application/json` and a JSON object containing `eventTitle`, `date`, `venue`, `participationMode`, `summary`, and `highlights`. A valid request returns polished `summary` and `highlights`; check `OPTIONS` if browser CORS preflight fails. Requests without an allowed `Origin`, invalid input, and rate-limited requests return structured errors.
 
-The proxy allows 20 requests per IP per 15-minute window by default. KV counters are intentionally basic and can be approximate under simultaneous requests; increase robustness for higher-volume deployments. Keep the Cloudflare token used by Wrangler in your local shell or secret store, never in `.env`, frontend code, or committed files.
+The proxy uses Cloudflare's Granite 4.0 H Micro model, caps generated output at 1,200 tokens per request, and allows 20 requests per IP per 15-minute window by default. Workers AI runs only when a user invokes polishing; usage is metered per inference. KV counters are intentionally basic and can be approximate under simultaneous requests; increase robustness for higher-volume deployments. Keep the Cloudflare token used by Wrangler in your local shell or secret store, never in `.env`, frontend code, or committed files.
 
 ## Contributing
 

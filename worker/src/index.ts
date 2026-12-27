@@ -1,7 +1,11 @@
 interface AI {
   run(
     model: string,
-    input: { messages: Array<{ role: "system" | "user"; content: string }> },
+    input: {
+      messages: Array<{ role: "system" | "user"; content: string }>;
+      max_tokens?: number;
+      temperature?: number;
+    },
   ): Promise<{ response?: string }>;
 }
 
@@ -36,6 +40,7 @@ interface ReportDraft {
 const WINDOW_SECONDS = 900;
 const REQUEST_LIMIT = 20;
 const MAX_BODY_BYTES = 16_000;
+const MAX_OUTPUT_TOKENS = 1_200;
 
 function json(body: unknown, status: number, headers: HeadersInit = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -176,13 +181,16 @@ export default {
       "Polish the event report wording in the user's language.",
       "Preserve every fact, date, name, number, and meaning exactly. Do not invent details.",
       "Keep optional fields empty if absent. Improve only summary and highlights.",
+      "Keep the polished text concise and no longer than the original where practical.",
       "Return only a JSON object with string properties summary and highlights.",
       JSON.stringify(draft),
     ].join("\n\n");
 
     try {
-      const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+      const result = await env.AI.run("@cf/ibm-granite/granite-4.0-h-micro", {
         messages: [{ role: "system", content: "You edit factual club event reports conservatively." }, { role: "user", content: prompt }],
+        max_tokens: MAX_OUTPUT_TOKENS,
+        temperature: 0.2,
       });
       if (!result.response) {
         return json({ error: { code: "ai_unavailable", message: "The AI service returned no draft." } }, 502, headers);

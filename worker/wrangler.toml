@@ -7,9 +7,9 @@ binding = "AI"
 
 [vars]
 # Replace with the exact allowed site origins; comma-separated.
-ALLOWED_ORIGINS = "http://localhost:4321,https://boardkit.example"
+ALLOWED_ORIGINS = "http://localhost:4321"
 
 # Create a KV namespace and replace the example ID before deploying.
 [[kv_namespaces]]
 binding = "RATE_LIMIT_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "0c1c69eedf2e4fdbbcca740d643dce02"

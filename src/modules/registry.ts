@@ -1,3 +1,6 @@
+import { minutesModule } from "./minutes";
+import { treasurerReportsModule } from "./treasurer-reports";
+
 export interface BoardModule {
   id: string;
   label: string;
@@ -7,6 +10,6 @@ export interface BoardModule {
 
 export const modules: BoardModule[] = [
   { id: "event-report", label: "Event reports", href: "/", status: "available" },
-  { id: "minutes", label: "Meeting minutes", href: "#minutes", status: "planned" },
-  { id: "finance", label: "Finance", href: "#finance", status: "planned" },
+  minutesModule,
+  treasurerReportsModule,
 ];
