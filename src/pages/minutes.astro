@@ -1,17 +1,226 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import "../styles/event-report.css";
+import "../styles/minutes.css";
+
 const base = import.meta.env.BASE_URL.endsWith("/")
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
 ---
 
-<BaseLayout title="Meeting minutes · BoardKit">
-  <main class="module-placeholder">
-    <a href={base} class="brand"><span class="brand-mark" aria-hidden="true">b</span><span>boardkit</span></a>
-    <p class="eyebrow">MODULE <span>·</span> COMING SOON</p>
-    <h1>Meeting minutes</h1>
-    <p class="placeholder-copy">This module is disabled in BoardKit v1 while we focus on Event Reports. Your module configuration is preserved for a future release.</p>
-    <a href={base} class="button button-primary">Back to event reports</a>
-  </main>
+<BaseLayout title="Meeting Minutes · BoardKit" description="Draft, sign, and export club meeting minutes on A4.">
+  <div class="minutes-shell" data-mobile-view="edit">
+    <aside class="minutes-panel" aria-label="Meeting minutes controls">
+      <header class="minutes-panel-header">
+        <a class="minutes-brand" href={base} aria-label="BoardKit home">
+          <span class="minutes-brand-mark" aria-hidden="true">b</span>
+          <span>boardkit</span>
+        </a>
+        <div class="minutes-header-meta">
+          <a class="text-btn" href={base}>← Home</a>
+          <span class="minutes-status" id="minutes-status" role="status"><span></span>Saved locally</span>
+          <button type="button" class="text-btn clear-btn" id="minutes-clear">Clear</button>
+        </div>
+      </header>
+
+      <div class="minutes-panel-scroll">
+        <form id="minutes-form" novalidate>
+          <div class="m-group" data-group="edit">
+            <details class="m-card" open>
+              <summary class="m-section-title">
+                <span class="m-step">01</span>
+                <div><h2>Header &amp; details</h2><p>Club identity, meeting type, and venue.</p></div>
+              </summary>
+              <div class="m-grid">
+                <label class="m-field m-span-2">
+                  <span>Interact Club of <b>*</b></span>
+                  <input name="clubName" maxlength="120" value="Devbhumi" placeholder="e.g. Devbhumi" />
+                  <small class="m-error" data-error="clubName"></small>
+                </label>
+                <label class="m-field m-span-2">
+                  <span>Sponsored by: Rotary Club of</span>
+                  <input name="sponsorClub" maxlength="140" value="Birtamod Mid-Town" placeholder="e.g. Birtamod Mid-Town" />
+                </label>
+                <label class="m-field">
+                  <span>Meeting type <b>*</b></span>
+                  <select name="meetingType" id="meeting-type">
+                    <option value="Board">Board</option>
+                    <option value="General">General</option>
+                  </select>
+                </label>
+                <label class="m-field">
+                  <span>Meeting no. <b>*</b></span>
+                  <input name="meetingNumber" maxlength="40" placeholder="e.g. 05" />
+                  <small class="m-error" data-error="meetingNumber"></small>
+                </label>
+                <label class="m-field">
+                  <span>Date <b>*</b></span>
+                  <input name="date" type="date" />
+                  <small class="m-error" data-error="date"></small>
+                </label>
+                <label class="m-field">
+                  <span>Time <b>*</b></span>
+                  <input name="time" maxlength="60" placeholder="e.g. 4:00 PM" />
+                  <small class="m-error" data-error="time"></small>
+                </label>
+                <label class="m-field m-span-2">
+                  <span>Venue <b>*</b></span>
+                  <input name="venue" maxlength="200" placeholder="Where was the meeting held?" />
+                  <small class="m-error" data-error="venue"></small>
+                </label>
+              </div>
+            </details>
+
+            <details class="m-card" open>
+              <summary class="m-section-title">
+                <span class="m-step">02</span>
+                <div><h2>Attendence</h2><p>Present members list and summary counts.</p></div>
+              </summary>
+              <div class="m-list-header">
+                <span class="m-list-label">Present members <b>*</b></span>
+                <button type="button" class="text-btn" id="add-member">＋ Add member</button>
+              </div>
+              <div class="m-rows" id="member-rows"></div>
+              <small class="m-error" data-error="presentMembers"></small>
+              <div class="m-grid" style="margin-top: 10px;">
+                <label class="m-field">
+                  <span>Present count <b>*</b></span>
+                  <input name="presentCount" type="number" min="0" placeholder="Auto or manual" />
+                  <small class="m-error" data-error="presentCount"></small>
+                </label>
+                <label class="m-field" id="absent-count-field">
+                  <span>Absent count <b>*</b></span>
+                  <input name="absentCount" type="number" min="0" placeholder="e.g. 2" />
+                  <small class="m-error" data-error="absentCount"></small>
+                </label>
+              </div>
+            </details>
+
+            <details class="m-card" open>
+              <summary class="m-section-title">
+                <span class="m-step">03</span>
+                <div><h2>Agendas</h2><p>Numbered meeting topics.</p></div>
+              </summary>
+              <div class="m-list-header">
+                <span class="m-list-label">Agenda topics <b>*</b></span>
+                <button type="button" class="text-btn" id="add-agenda">＋ Add topic</button>
+              </div>
+              <div class="m-rows" id="agenda-rows"></div>
+              <small class="m-error" data-error="agendas"></small>
+            </details>
+
+            <details class="m-card" open>
+              <summary class="m-section-title">
+                <span class="m-step">04</span>
+                <div><h2>Discussions</h2><p>Numbered summary points and decisions.</p></div>
+              </summary>
+              <div class="m-list-header">
+                <span class="m-list-label">Discussion summary <b>*</b></span>
+                <button type="button" class="text-btn" id="add-discussion">＋ Add point</button>
+              </div>
+              <div class="m-rows" id="discussion-rows"></div>
+              <small class="m-error" data-error="discussions"></small>
+            </details>
+          </div>
+
+          <div class="m-group" data-group="sign">
+            <details class="m-card" open>
+              <summary class="m-section-title">
+                <span class="m-step">05</span>
+                <div><h2>Dual signatures</h2><p>Both Secretary &amp; President/Chair required to finalize.</p></div>
+              </summary>
+
+              <div class="sig-block">
+                <label class="m-field">
+                  <span>Minutes submitted by (Secretary Name) <b>*</b></span>
+                  <input name="secretaryName" maxlength="120" placeholder="Secretary full name" />
+                  <small class="m-error" data-error="secretaryName"></small>
+                </label>
+                <div class="sig-mode-tabs" role="tablist" aria-label="Secretary signature method">
+                  <button type="button" class="sig-tab active" data-role="secretary" data-mode="draw">Draw</button>
+                  <button type="button" class="sig-tab" data-role="secretary" data-mode="upload">Upload PNG</button>
+                  <button type="button" class="sig-tab" data-role="secretary" data-mode="typed">Type</button>
+                </div>
+                <div class="sig-input-panel" data-sig-panel="secretary-draw">
+                  <canvas id="sig-canvas-secretary" class="sig-canvas" width="320" height="100" aria-label="Draw Secretary signature"></canvas>
+                  <div class="sig-canvas-actions"><small>Sign with mouse or finger</small><button type="button" class="text-btn" data-clear-sig="secretary">Clear</button></div>
+                </div>
+                <div class="sig-input-panel" data-sig-panel="secretary-upload" hidden>
+                  <input type="file" id="sig-upload-secretary" accept="image/png,image/jpeg,image/webp" class="sig-file-input" />
+                  <small class="m-hint">Transparent PNG recommended.</small>
+                </div>
+                <div class="sig-input-panel" data-sig-panel="secretary-typed" hidden>
+                  <input type="text" id="sig-typed-secretary" maxlength="80" placeholder="Type full signature name" class="sig-typed-input" />
+                </div>
+                <small class="m-error" data-error="secretarySignature"></small>
+              </div>
+
+              <hr class="sig-divider" />
+
+              <div class="sig-block">
+                <label class="m-check">
+                  <input type="checkbox" name="presidentAbsent" id="president-absent-toggle" />
+                  <span>President is absent (Chair of the meeting approves)</span>
+                </label>
+                <label class="m-field">
+                  <span id="approver-label">Minutes approved by (President Name) <b>*</b></span>
+                  <input name="approverName" maxlength="120" placeholder="President full name" />
+                  <small class="m-error" data-error="approverName"></small>
+                </label>
+                <div class="sig-mode-tabs" role="tablist" aria-label="Approver signature method">
+                  <button type="button" class="sig-tab active" data-role="approver" data-mode="draw">Draw</button>
+                  <button type="button" class="sig-tab" data-role="approver" data-mode="upload">Upload PNG</button>
+                  <button type="button" class="sig-tab" data-role="approver" data-mode="typed">Type</button>
+                </div>
+                <div class="sig-input-panel" data-sig-panel="approver-draw">
+                  <canvas id="sig-canvas-approver" class="sig-canvas" width="320" height="100" aria-label="Draw President or Chair signature"></canvas>
+                  <div class="sig-canvas-actions"><small>Sign with mouse or finger</small><button type="button" class="text-btn" data-clear-sig="approver">Clear</button></div>
+                </div>
+                <div class="sig-input-panel" data-sig-panel="approver-upload" hidden>
+                  <input type="file" id="sig-upload-approver" accept="image/png,image/jpeg,image/webp" class="sig-file-input" />
+                  <small class="m-hint">Transparent PNG recommended.</small>
+                </div>
+                <div class="sig-input-panel" data-sig-panel="approver-typed" hidden>
+                  <input type="text" id="sig-typed-approver" maxlength="80" placeholder="Type full signature name" class="sig-typed-input" />
+                </div>
+                <small class="m-error" data-error="approverSignature"></small>
+              </div>
+            </details>
+          </div>
+        </form>
+
+        <section class="m-group m-actions-card" data-group="export" aria-label="Export controls">
+          <p class="m-eyebrow">FINALIZE &amp; EXPORT</p>
+          <p class="m-validation-banner" id="minutes-validation-banner" role="alert" hidden></p>
+          <div class="m-action-grid">
+            <button type="button" class="m-btn m-btn-quiet" id="minutes-save">✓ Save draft</button>
+            <button type="button" class="m-btn m-btn-primary" id="minutes-export">↗ Export PDF</button>
+          </div>
+          <p class="m-footnote">Draft previews stay live anytime. Both Secretary and President/Chair signatures are required before exporting PDF.</p>
+        </section>
+      </div>
+    </aside>
+
+    <main class="minutes-stage" aria-label="Live A4 meeting minutes preview">
+      <div class="minutes-stage-header">
+        <div>
+          <span class="m-eyebrow">LIVE A4 PREVIEW</span>
+          <h1>Meeting minutes</h1>
+        </div>
+        <span class="minutes-badge" id="minutes-finalize-badge">Draft</span>
+      </div>
+      <div class="minutes-sheet-wrap" id="minutes-sheet-wrap">
+        <article class="minutes-page" id="minutes-preview" aria-label="A4 meeting minutes document"></article>
+      </div>
+    </main>
+
+    <nav class="minutes-mobile-nav" aria-label="Workspace sections">
+      <button type="button" class="m-tab active" data-tab="edit" aria-pressed="true"><span aria-hidden="true">✎</span><small>Edit</small></button>
+      <button type="button" class="m-tab" data-tab="sign" aria-pressed="false"><span aria-hidden="true">✒</span><small>Sign</small></button>
+      <button type="button" class="m-tab" data-tab="preview" aria-pressed="false"><span aria-hidden="true">▤</span><small>Preview</small></button>
+      <button type="button" class="m-tab" data-tab="export" aria-pressed="false"><span aria-hidden="true">↗</span><small>Export</small></button>
+    </nav>
+  </div>
+  <script>
+    import "../modules/minutes/client";
+  </script>
 </BaseLayout>

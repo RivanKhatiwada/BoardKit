@@ -3,13 +3,17 @@ import {
   DEFAULT_LETTERHEAD_IMAGE,
   DEFAULT_LETTERHEAD_LABEL,
   emptyReport,
+  eventStates,
   focusAreas,
   generateReportDraft,
   type EventReport,
+  type EventState,
   type Guest,
-  type OfficerSignOff,
 } from "./model";
 import { deleteDraft, loadDraft, saveDraft } from "./storage";
+
+const A4_WIDTH_PX = 793.7;
+const A4_HEIGHT_PX = 1122.5;
 
 const form = document.querySelector<HTMLFormElement>("#report-form");
 const byId = <T extends HTMLElement>(id: string) => {
@@ -20,6 +24,7 @@ const byId = <T extends HTMLElement>(id: string) => {
 
 if (form) {
   const reportForm = form;
+  const shell = document.querySelector<HTMLElement>(".workspace-shell");
   const pages = byId<HTMLElement>("report-preview");
   const photosInput = byId<HTMLInputElement>("photos");
   const letterheadInput = byId<HTMLInputElement>("custom-letterhead");
@@ -27,6 +32,7 @@ if (form) {
   let draft = emptyReport();
   let activeEditor: Element | null = null;
   let saveTimer: number | undefined;
+  let rerenderTimer: number | undefined;
 
   function field<T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(name: string): T {
     const element = reportForm.elements.namedItem(name);
@@ -44,7 +50,6 @@ if (form) {
       projectSummary: [...draft.projectSummary],
       photos: [...draft.photos],
       feedback: [...draft.feedback],
-      signOff: { ...draft.signOff },
       headings: { ...draft.headings },
     };
   }
@@ -59,7 +64,8 @@ if (form) {
 
   function status(message: string, state = ""): void {
     const item = byId<HTMLElement>("local-status");
-    item.innerHTML = `<span></span>${message}`;
+    const dot = document.createElement("span");
+    item.replaceChildren(dot, document.createTextNode(message));
     item.classList.toggle("saving", state === "saving");
     item.classList.toggle("save-error", state === "error");
   }
@@ -67,10 +73,30 @@ if (form) {
   function fileToDataUrl(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read the selected image."));
+      reader.onload = () => typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("Could not read the selected image."));
       reader.onerror = () => reject(reader.error ?? new Error("Could not read the selected image."));
       reader.readAsDataURL(file);
     });
+  }
+
+  function activeLetterheadSrc(): string {
+    return draft.letterhead.customImage || DEFAULT_LETTERHEAD_IMAGE;
+  }
+
+  function updateLetterheadUI(): void {
+    const thumb = document.getElementById("letterhead-thumb") as HTMLImageElement | null;
+    const name = document.getElementById("letterhead-active-name");
+    const reset = document.getElementById("reset-letterhead");
+    const isCustom = Boolean(draft.letterhead.customImage);
+    if (thumb) thumb.src = activeLetterheadSrc();
+    if (name) {
+      name.textContent = isCustom
+        ? (name.dataset.customLabel || "Custom uploaded letterhead")
+        : DEFAULT_LETTERHEAD_LABEL;
+    }
+    if (reset) reset.hidden = !isCustom;
   }
 
   function updatePluralLabels(): void {
@@ -79,6 +105,20 @@ if (form) {
     const guestCount = draft.guests.filter((guest) => guest.name.trim()).length;
     const guestLabel = byId("guest-label");
     guestLabel.firstChild!.textContent = guestCount > 1 ? "Guests " : "Guest ";
+  }
+
+  function applySheetScale(): void {
+    const stage = pages.parentElement;
+    if (!stage) return;
+    const style = window.getComputedStyle(stage);
+    const horizontalPadding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const availableWidth = Math.max(260, stage.clientWidth - horizontalPadding);
+    const scale = Math.min(1, availableWidth / A4_WIDTH_PX);
+    pages.querySelectorAll<HTMLElement>(".report-page-slot").forEach((slot) => {
+      slot.style.setProperty("--sheet-scale", scale.toFixed(4));
+      slot.style.width = `${Math.round(A4_WIDTH_PX * scale)}px`;
+      slot.style.height = `${Math.round(A4_HEIGHT_PX * scale)}px`;
+    });
   }
 
   function makeInputRow(
@@ -133,7 +173,7 @@ if (form) {
         <legend class="sr-only">Guest ${index + 1}</legend>
         <label><span class="sr-only">Name</span><input data-guest="name" maxlength="120" placeholder="Name" /></label>
         <label><span class="sr-only">Designation</span><input data-guest="designation" maxlength="120" placeholder="Designation" /></label>
-        <label><span class="sr-only">Club or organization</span><input data-guest="club" maxlength="120" placeholder="Club / organization" /></label>
+        <label><span class="sr-only">Club or organization</span><input data-guest="club" maxlength="120" placeholder="Club / org" /></label>
         <button type="button" class="remove-row" aria-label="Remove guest">×</button>`;
       row.querySelector<HTMLInputElement>('[data-guest="name"]')!.value = guest.name;
       row.querySelector<HTMLInputElement>('[data-guest="designation"]')!.value = guest.designation;
@@ -150,7 +190,7 @@ if (form) {
     });
   }
 
-  function drawSentences(): void {
+  function drawFeedback(): void {
     const feedback = byId<HTMLDivElement>("feedback-rows");
     feedback.replaceChildren();
     draft.feedback.forEach((point, index) => {
@@ -170,7 +210,7 @@ if (form) {
       remove.addEventListener("click", () => {
         beginEdit(row);
         draft.feedback.splice(index, 1);
-        drawSentences();
+        drawFeedback();
         renderPreview();
         scheduleSave();
       });
@@ -180,18 +220,26 @@ if (form) {
   }
 
   function readForm(): EventReport {
-    const sponsorValues = [...byId<HTMLDivElement>("sponsor-rows").querySelectorAll<HTMLInputElement>("input")].map((input) => input.value.trim()).filter(Boolean);
-    const guests = [...byId<HTMLDivElement>("guest-rows").querySelectorAll<HTMLFieldSetElement>(".guest-row")].map((row): Guest => ({
-      name: row.querySelector<HTMLInputElement>('[data-guest="name"]')?.value.trim() ?? "",
-      designation: row.querySelector<HTMLInputElement>('[data-guest="designation"]')?.value.trim() ?? "",
-      club: row.querySelector<HTMLInputElement>('[data-guest="club"]')?.value.trim() ?? "",
-    })).filter((guest) => guest.name || guest.designation || guest.club);
-    const introduction = draft.introduction;
-    const feedback = [...byId<HTMLDivElement>("feedback-rows").querySelectorAll<HTMLTextAreaElement>("textarea")].map((input) => input.value.trim()).filter(Boolean);
+    const sponsorValues = [...byId<HTMLDivElement>("sponsor-rows").querySelectorAll<HTMLInputElement>("input")]
+      .map((input) => input.value.trim())
+      .filter(Boolean);
+    const guests = [...byId<HTMLDivElement>("guest-rows").querySelectorAll<HTMLFieldSetElement>(".guest-row")]
+      .map((row): Guest => ({
+        name: row.querySelector<HTMLInputElement>('[data-guest="name"]')?.value.trim() ?? "",
+        designation: row.querySelector<HTMLInputElement>('[data-guest="designation"]')?.value.trim() ?? "",
+        club: row.querySelector<HTMLInputElement>('[data-guest="club"]')?.value.trim() ?? "",
+      }))
+      .filter((guest) => guest.name || guest.designation || guest.club);
+    const feedback = [...byId<HTMLDivElement>("feedback-rows").querySelectorAll<HTMLTextAreaElement>("textarea")]
+      .map((input) => input.value.trim())
+      .filter(Boolean);
+    const rawState = field<HTMLSelectElement>("state").value;
+    const state: EventState = eventStates.includes(rawState as EventState) ? rawState as EventState : "Organized";
+
     return {
       ...draft,
       letterhead: {
-        mode: field<HTMLSelectElement>("letterheadMode").value as EventReport["letterhead"]["mode"],
+        mode: "custom",
         preset: field<HTMLSelectElement>("letterheadPreset").value as EventReport["letterhead"]["preset"],
         clubName: field<HTMLInputElement>("clubName").value.trim(),
         district: field<HTMLInputElement>("district").value.trim(),
@@ -202,84 +250,59 @@ if (form) {
       date: field<HTMLInputElement>("date").value,
       time: field<HTMLInputElement>("time").value.trim(),
       location: field<HTMLInputElement>("location").value.trim(),
-      participationMode: reportForm.querySelector<HTMLInputElement>('input[name="participationMode"]:checked')?.value as EventReport["participationMode"] ?? "Hosted",
       collaboratedWith: field<HTMLInputElement>("collaboratedWith").value.trim(),
       committee: field<HTMLSelectElement>("committee").value,
       sponsors: sponsorValues,
       guests,
       areaOfFocus: field<HTMLSelectElement>("areaOfFocus").value as EventReport["areaOfFocus"],
+      state,
       theme: field<HTMLInputElement>("theme").value.trim(),
       whatHow: field<HTMLTextAreaElement>("whatHow").value.trim(),
       outcome: field<HTMLTextAreaElement>("outcome").value.trim(),
-      introduction,
+      introduction: draft.introduction,
       projectSummary: draft.projectSummary,
       feedback,
       photos: draft.photos,
-      showSignOffInBody: field<HTMLInputElement>("showSignOffInBody").checked,
-      signOff: {
-        name: field<HTMLInputElement>("officerName").value.trim(),
-        designation: field<HTMLInputElement>("officerDesignation").value.trim(),
-        club: field<HTMLInputElement>("officerClub").value.trim(),
-        address: field<HTMLInputElement>("officerAddress").value.trim(),
-        email: field<HTMLInputElement>("officerEmail").value.trim(),
-        phone: field<HTMLInputElement>("officerPhone").value.trim(),
-      },
       headings: {
         about: field<HTMLInputElement>("headingAbout").value.trim(),
         introduction: field<HTMLInputElement>("headingIntroduction").value.trim(),
         summary: field<HTMLInputElement>("headingSummary").value.trim(),
         photos: field<HTMLInputElement>("headingPhotos").value.trim(),
         feedback: field<HTMLInputElement>("headingFeedback").value.trim(),
-        signOff: field<HTMLInputElement>("headingSignOff").value.trim(),
       },
     };
   }
 
-  function editable(element: HTMLElement, binding: string, text: string, placeholder = ""): HTMLElement {
+  function editable(element: HTMLElement, dataField: string, text: string, placeholder = ""): HTMLElement {
     element.textContent = text;
     element.contentEditable = "true";
-    element.dataset.bind = binding;
+    element.dataset.field = dataField;
     element.setAttribute("role", "textbox");
-    element.setAttribute("aria-label", placeholder || binding);
+    element.setAttribute("aria-label", placeholder || dataField);
     if (placeholder) element.dataset.placeholder = placeholder;
     return element;
   }
 
-  function activeLetterheadSrc(): string {
-    return draft.letterhead.customImage || DEFAULT_LETTERHEAD_IMAGE;
-  }
-
-  function updateLetterheadUI(): void {
-    const thumb = document.getElementById("letterhead-thumb") as HTMLImageElement | null;
-    const name = document.getElementById("letterhead-active-name");
-    const reset = document.getElementById("reset-letterhead");
-    const isCustom = Boolean(draft.letterhead.customImage);
-    if (thumb) thumb.src = activeLetterheadSrc();
-    if (name) {
-      name.textContent = isCustom
-        ? (name.dataset.customLabel || "Custom uploaded letterhead")
-        : DEFAULT_LETTERHEAD_LABEL;
-    }
-    if (reset) reset.hidden = !isCustom;
-    const signOffFields = document.getElementById("signoff-fields");
-    if (signOffFields) signOffFields.hidden = !draft.showSignOffInBody;
-  }
-
   function addPage(): HTMLElement {
+    const slot = document.createElement("div");
+    slot.className = "report-page-slot";
+
     const page = document.createElement("section");
     page.className = "report-page";
-    page.setAttribute("aria-label", "Event report page");
+    page.setAttribute("aria-label", "Event report A4 page");
 
     const image = document.createElement("img");
     image.className = "report-letterhead-image";
     image.src = activeLetterheadSrc();
-    image.alt = "Club letterhead";
+    image.alt = "";
+    image.draggable = false;
+    image.setAttribute("aria-hidden", "true");
 
-    const body = document.createElement("main");
+    const body = document.createElement("div");
     body.className = "report-body";
     page.append(image, body);
-    pages.append(page);
-    page.style.setProperty("--page-scale", String(page.clientWidth / 520));
+    slot.append(page);
+    pages.append(slot);
     return body;
   }
 
@@ -293,13 +316,13 @@ if (form) {
     return body;
   }
 
-  function addMetaRow(body: HTMLElement, label: string, value: string, binding: string): HTMLElement {
+  function addMetaRow(body: HTMLElement, label: string, value: string, dataField: string): HTMLElement {
     const row = document.createElement("div");
     row.className = "metadata-row";
     const term = document.createElement("span");
     term.className = "metadata-label";
     term.textContent = label;
-    const description = editable(document.createElement("span"), binding, value, label);
+    const description = editable(document.createElement("span"), dataField, value, label);
     description.className = "metadata-value";
     row.append(term, description);
     return addBlock(body, row);
@@ -334,6 +357,7 @@ if (form) {
         const image = document.createElement("img");
         image.src = draft.photos[imageIndex];
         image.alt = `Project photo ${imageIndex + 1}`;
+        image.draggable = false;
         grid.append(image);
         imageIndex += 1;
       }
@@ -345,6 +369,7 @@ if (form) {
   function dateWithOrdinal(isoDate: string): string {
     if (!isoDate) return "";
     const [year, month, day] = isoDate.split("-").map(Number);
+    if (!year || !month || !day) return "";
     const suffix = day % 100 >= 11 && day % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[day % 10] ?? "th");
     const monthName = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1)));
     return `${monthName} ${day}${suffix}, ${year}`;
@@ -357,11 +382,13 @@ if (form) {
     updatePluralLabels();
 
     let body = addPage();
+
     const title = editable(document.createElement("h1"), "eventTitle", draft.eventTitle, "Event title");
     title.className = "report-title report-quoted";
     body = addBlock(body, title);
 
     body = addMetaRow(body, "Project no:", draft.projectNumber, "projectNumber");
+
     const dateRow = document.createElement("div");
     dateRow.className = "metadata-row";
     const dateTerm = document.createElement("span");
@@ -374,6 +401,7 @@ if (form) {
     dateValue.classList.toggle("is-placeholder", !draft.date);
     dateValue.setAttribute("aria-label", "Change event date");
     dateValue.addEventListener("click", () => {
+      if (window.innerWidth < 1024) setMobileTab("edit");
       const dateInput = field<HTMLInputElement>("date");
       dateInput.scrollIntoView({ behavior: "smooth", block: "center" });
       dateInput.focus();
@@ -381,12 +409,13 @@ if (form) {
         try {
           dateInput.showPicker();
         } catch {
-          // Fallback to focused input if browser blocks programmatic picker.
+          // Fallback to focused input.
         }
       }
     });
     dateRow.append(dateTerm, dateValue);
     body = addBlock(body, dateRow);
+
     if (draft.time) body = addMetaRow(body, "Time:", draft.time, "time");
     body = addMetaRow(body, "Location:", draft.location, "location");
     body = addMetaRow(body, "Specified Committee:", draft.committee, "committee");
@@ -431,7 +460,9 @@ if (form) {
       list.append(label, items);
       body = addBlock(body, list);
     }
+
     body = addMetaRow(body, "Area of Focus:", draft.areaOfFocus, "areaOfFocus");
+    body = addMetaRow(body, "State:", draft.state, "state");
 
     const about = document.createElement("h2");
     about.className = "report-about";
@@ -447,6 +478,7 @@ if (form) {
     const introHeading = editable(document.createElement("h3"), "headings.introduction", draft.headings.introduction, "Introduction heading");
     introHeading.className = "report-section-heading";
     body = addBlock(body, introHeading);
+
     const introParagraph = document.createElement("p");
     introParagraph.className = "report-copy report-intro-paragraph";
     draft.introduction.forEach((sentence, index) => {
@@ -461,7 +493,7 @@ if (form) {
     summaryHeading.className = "report-section-heading";
     body = addBlock(body, summaryHeading);
     draft.projectSummary.forEach((paragraphText, index) => {
-      const paragraph = editable(document.createElement("p"), `projectSummary.${index}`, paragraphText, `Project summary paragraph ${index + 1}`);
+      const paragraph = editable(document.createElement("p"), `projectSummary.${index}`, paragraphText, `Summary paragraph ${index + 1}`);
       paragraph.className = "report-copy";
       body = addBlock(body, paragraph);
     });
@@ -472,6 +504,7 @@ if (form) {
       heading.className = "report-section-heading";
       body = addBlock(body, heading);
     }
+
     if (draft.feedback.length) {
       const heading = editable(document.createElement("h3"), "headings.feedback", draft.headings.feedback, "Feedback heading");
       heading.className = "report-section-heading";
@@ -485,31 +518,15 @@ if (form) {
       body = addBlock(body, feedbackList);
     }
 
-    if (draft.showSignOffInBody) {
-      const signOffTitle = editable(document.createElement("h3"), "headings.signOff", draft.headings.signOff, "Sign-off heading");
-      signOffTitle.className = "report-section-heading signoff-heading";
-      body = addBlock(body, signOffTitle);
-      const signOff = document.createElement("div");
-      signOff.className = "signoff-block";
-      const signOffLines: Array<[keyof OfficerSignOff, string]> = [
-        ["name", "Officer name"],
-        ["designation", "Designation"],
-        ["club", "Club"],
-        ["address", "Address"],
-        ["email", "Email"],
-        ["phone", "Phone"],
-      ];
-      signOffLines.forEach(([key, placeholder]) => {
-        const value = draft.signOff[key];
-        if (value) signOff.append(editable(document.createElement("p"), `signOff.${key}`, value, placeholder));
-      });
-      if (!signOff.children.length) {
-        signOff.append(editable(document.createElement("p"), "signOff.name", "", "Officer name"));
-        signOff.append(editable(document.createElement("p"), "signOff.designation", "", "Designation"));
-        signOff.append(editable(document.createElement("p"), "signOff.club", "", "Club"));
-      }
-      body = addBlock(body, signOff);
-    }
+    applySheetScale();
+  }
+
+  function scheduleRerender(delay = 220): void {
+    window.clearTimeout(rerenderTimer);
+    rerenderTimer = window.setTimeout(() => {
+      if (activeEditor && pages.contains(activeEditor)) return;
+      renderPreview();
+    }, delay);
   }
 
   function buildPhotoThumbnails(): void {
@@ -521,6 +538,7 @@ if (form) {
       const image = document.createElement("img");
       image.src = source;
       image.alt = `Project photo ${index + 1}`;
+      image.draggable = false;
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "remove-photo";
@@ -543,7 +561,7 @@ if (form) {
       : "";
   }
 
-  function syncFormBinding(binding: string, text: string): void {
+  function syncFormBinding(dataField: string, text: string): void {
     const direct: Record<string, string> = {
       eventTitle: "eventTitle",
       projectNumber: "projectNumber",
@@ -552,30 +570,27 @@ if (form) {
       committee: "committee",
       collaboratedWith: "collaboratedWith",
       areaOfFocus: "areaOfFocus",
-      "letterhead.clubName": "clubName",
-      "letterhead.district": "district",
-      "signOff.name": "officerName",
-      "signOff.designation": "officerDesignation",
-      "signOff.club": "officerClub",
-      "signOff.address": "officerAddress",
-      "signOff.email": "officerEmail",
-      "signOff.phone": "officerPhone",
+      state: "state",
       "headings.about": "headingAbout",
       "headings.introduction": "headingIntroduction",
       "headings.summary": "headingSummary",
       "headings.photos": "headingPhotos",
       "headings.feedback": "headingFeedback",
-      "headings.signOff": "headingSignOff",
     };
-    if (direct[binding]) {
-      field<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(direct[binding]).value = text;
+    if (direct[dataField]) {
+      const input = field<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(direct[dataField]);
+      if (input.tagName === "SELECT") {
+        const optionExists = [...(input as HTMLSelectElement).options].some((opt) => opt.value === text);
+        if (optionExists) input.value = text;
+      } else {
+        input.value = text;
+      }
       return;
     }
-    const [collection, rawIndex, property] = binding.split(".");
+    const [collection, rawIndex, property] = dataField.split(".");
     const index = Number(rawIndex);
-    if (collection === "introduction" || collection === "projectSummary") {
-      return;
-    } else if (collection === "sponsors") {
+    if (collection === "introduction" || collection === "projectSummary") return;
+    if (collection === "sponsors") {
       const inputs = byId<HTMLDivElement>("sponsor-rows").querySelectorAll<HTMLInputElement>("input");
       if (inputs[index]) inputs[index].value = text;
     } else if (collection === "guests" && property) {
@@ -588,26 +603,24 @@ if (form) {
     }
   }
 
-  function setBoundValue(binding: string, text: string): void {
-    const [collection, rawIndex, property] = binding.split(".");
+  function setBoundValue(dataField: string, text: string): void {
+    const [collection, rawIndex, property] = dataField.split(".");
     const index = Number(rawIndex);
     if (collection === "introduction") draft.introduction[index] = text;
     else if (collection === "projectSummary") draft.projectSummary[index] = text;
     else if (collection === "sponsors") draft.sponsors[index] = text;
     else if (collection === "guests" && property && draft.guests[index]) draft.guests[index][property as keyof Guest] = text;
     else if (collection === "feedback") draft.feedback[index] = text;
-    else if (collection === "signOff" && property && property in draft.signOff) draft.signOff[property as keyof OfficerSignOff] = text;
     else if (collection === "headings" && rawIndex && rawIndex in draft.headings) draft.headings[rawIndex as keyof EventReport["headings"]] = text;
-    else if (collection === "letterhead" && rawIndex === "clubName") draft.letterhead.clubName = text;
-    else if (collection === "letterhead" && rawIndex === "district") draft.letterhead.district = text;
-    else if (binding === "eventTitle") draft.eventTitle = text;
-    else if (binding === "projectNumber") draft.projectNumber = text;
-    else if (binding === "time") draft.time = text;
-    else if (binding === "location") draft.location = text;
-    else if (binding === "committee" && committees.includes(text as (typeof committees)[number])) draft.committee = text;
-    else if (binding === "areaOfFocus" && focusAreas.includes(text as (typeof focusAreas)[number])) draft.areaOfFocus = text as EventReport["areaOfFocus"];
-    else if (binding === "collaboratedWith") draft.collaboratedWith = text;
-    syncFormBinding(binding, text);
+    else if (dataField === "eventTitle") draft.eventTitle = text;
+    else if (dataField === "projectNumber") draft.projectNumber = text;
+    else if (dataField === "time") draft.time = text;
+    else if (dataField === "location") draft.location = text;
+    else if (dataField === "committee" && committees.includes(text as (typeof committees)[number])) draft.committee = text;
+    else if (dataField === "areaOfFocus" && focusAreas.includes(text as (typeof focusAreas)[number])) draft.areaOfFocus = text as EventReport["areaOfFocus"];
+    else if (dataField === "state" && eventStates.includes(text as EventState)) draft.state = text as EventState;
+    else if (dataField === "collaboratedWith") draft.collaboratedWith = text;
+    syncFormBinding(dataField, text);
     updatePluralLabels();
   }
 
@@ -625,19 +638,26 @@ if (form) {
     const sponsors = Array.isArray(source.sponsors)
       ? source.sponsors.filter((item): item is string => typeof item === "string")
       : typeof source.sponsors === "string" && source.sponsors ? [source.sponsors] : [];
-    const guests = Array.isArray(source.guests) ? source.guests.filter((item): item is Guest => Boolean(
-      item && typeof item === "object" && "name" in item && "designation" in item && "club" in item,
-    )) : [];
+    const guests = Array.isArray(source.guests)
+      ? source.guests.filter((item): item is Guest => Boolean(
+        item && typeof item === "object" && "name" in item && "designation" in item && "club" in item,
+      ))
+      : [];
     const introduction = Array.isArray(source.introduction)
       ? source.introduction.filter((item): item is string => typeof item === "string")
       : typeof source.introduction === "string" ? source.introduction.split(/\n+/).slice(0, 6) : [];
     const existingSummary = Array.isArray(source.projectSummary)
       ? source.projectSummary.filter((item): item is string => typeof item === "string").slice(0, 3)
       : typeof source.summary === "string" ? [source.summary, "", ""] : [];
-    const signOff = source.signOff && typeof source.signOff === "object" ? source.signOff as Partial<OfficerSignOff> : {};
-    const headings = source.headings && typeof source.headings === "object" ? source.headings as Partial<EventReport["headings"]> : {};
+    const headings = source.headings && typeof source.headings === "object"
+      ? source.headings as Partial<EventReport["headings"]>
+      : {};
     const oldHighlights = typeof source.highlights === "string" ? source.highlights : "";
-    const legacyLetterheadClub = typeof oldLetterhead.clubName === "string" ? oldLetterhead.clubName : "";
+    const legacyState = source.participationMode === "Participated" ? "Collaborated" : "Organized";
+    const state: EventState = eventStates.includes(source.state as EventState)
+      ? source.state as EventState
+      : legacyState;
+
     return {
       ...base,
       projectNumber: typeof source.projectNumber === "string" ? source.projectNumber : "",
@@ -645,15 +665,15 @@ if (form) {
       date: typeof source.date === "string" ? source.date : "",
       time: typeof source.time === "string" ? source.time : "",
       location: typeof source.location === "string" ? source.location : typeof source.venue === "string" ? source.venue : "",
-      participationMode: source.participationMode === "Participated" ? "Participated" : "Hosted",
       collaboratedWith: typeof source.collaboratedWith === "string" ? source.collaboratedWith : "",
       committee: typeof source.committee === "string" ? source.committee : "",
       areaOfFocus: focusAreas.includes(source.areaOfFocus as EventReport["areaOfFocus"]) ? source.areaOfFocus as EventReport["areaOfFocus"] : "None",
+      state,
       letterhead: {
         mode: "custom",
         preset,
-        clubName: typeof oldLetterhead.clubName === "string" ? oldLetterhead.clubName : typeof source.clubName === "string" ? source.clubName : legacyLetterheadClub,
-        district: typeof oldLetterhead.district === "string" ? oldLetterhead.district : typeof oldLetterhead.tagline === "string" ? oldLetterhead.tagline : "",
+        clubName: typeof oldLetterhead.clubName === "string" ? oldLetterhead.clubName : base.letterhead.clubName,
+        district: typeof oldLetterhead.district === "string" ? oldLetterhead.district : base.letterhead.district,
         customImage,
       },
       sponsors,
@@ -667,61 +687,50 @@ if (form) {
       feedback: Array.isArray(source.feedback)
         ? source.feedback.filter((item): item is string => typeof item === "string")
         : typeof source.feedback === "string" ? source.feedback.split(/\n+/).filter(Boolean) : oldHighlights ? oldHighlights.split(/\n+/).filter(Boolean) : [],
-      showSignOffInBody: source.showSignOffInBody === true,
-      signOff: {
-        name: typeof signOff.name === "string" ? signOff.name : "",
-        designation: typeof signOff.designation === "string" ? signOff.designation : "",
-        club: typeof signOff.club === "string" ? signOff.club : "",
-        address: typeof signOff.address === "string" ? signOff.address : "",
-        email: typeof signOff.email === "string" ? signOff.email : "",
-        phone: typeof signOff.phone === "string" ? signOff.phone : "",
-      },
       headings: {
         about: headings.about ?? base.headings.about,
         introduction: headings.introduction ?? base.headings.introduction,
         summary: headings.summary ?? base.headings.summary,
         photos: headings.photos ?? base.headings.photos,
         feedback: headings.feedback ?? base.headings.feedback,
-        signOff: headings.signOff ?? base.headings.signOff,
       },
     };
   }
 
   function setFormFromDraft(value: unknown): void {
     draft = normalizedDraft(value);
-    for (const name of ["projectNumber", "eventTitle", "date", "time", "location", "collaboratedWith", "clubName", "district", "officerName", "officerDesignation", "officerClub", "officerAddress", "officerEmail", "officerPhone"] as const) {
-      const values: Record<typeof name, string> = {
-        projectNumber: draft.projectNumber,
-        eventTitle: draft.eventTitle,
-        date: draft.date,
-        time: draft.time,
-        location: draft.location,
-        collaboratedWith: draft.collaboratedWith,
-        clubName: draft.letterhead.clubName,
-        district: draft.letterhead.district,
-        officerName: draft.signOff.name,
-        officerDesignation: draft.signOff.designation,
-        officerClub: draft.signOff.club,
-        officerAddress: draft.signOff.address,
-        officerEmail: draft.signOff.email,
-        officerPhone: draft.signOff.phone,
-      };
-      field<HTMLInputElement>(name).value = values[name];
+    const values: Record<string, string> = {
+      projectNumber: draft.projectNumber,
+      eventTitle: draft.eventTitle,
+      date: draft.date,
+      time: draft.time,
+      location: draft.location,
+      collaboratedWith: draft.collaboratedWith,
+      clubName: draft.letterhead.clubName,
+      district: draft.letterhead.district,
+      theme: draft.theme,
+      whatHow: draft.whatHow,
+      outcome: draft.outcome,
+      letterheadMode: "custom",
+      letterheadPreset: draft.letterhead.preset,
+      committee: draft.committee,
+      areaOfFocus: draft.areaOfFocus,
+      state: draft.state,
+      headingAbout: draft.headings.about,
+      headingIntroduction: draft.headings.introduction,
+      headingSummary: draft.headings.summary,
+      headingPhotos: draft.headings.photos,
+      headingFeedback: draft.headings.feedback,
+    };
+    for (const [name, val] of Object.entries(values)) {
+      const el = reportForm.elements.namedItem(name);
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) {
+        el.value = val;
+      }
     }
-    field<HTMLSelectElement>("letterheadMode").value = draft.letterhead.mode;
-    field<HTMLSelectElement>("letterheadPreset").value = draft.letterhead.preset;
-    field<HTMLSelectElement>("committee").value = draft.committee;
-    field<HTMLSelectElement>("areaOfFocus").value = draft.areaOfFocus;
-    field<HTMLInputElement>("theme").value = draft.theme;
-    field<HTMLTextAreaElement>("whatHow").value = draft.whatHow;
-    field<HTMLTextAreaElement>("outcome").value = draft.outcome;
-    field<HTMLInputElement>("showSignOffInBody").checked = draft.showSignOffInBody;
-    reportForm.querySelector<HTMLInputElement>(`input[name="participationMode"][value="${draft.participationMode}"]`)!.checked = true;
-    [draft.headings.about, draft.headings.introduction, draft.headings.summary, draft.headings.photos, draft.headings.feedback, draft.headings.signOff]
-      .forEach((heading, index) => field<HTMLInputElement>(["headingAbout", "headingIntroduction", "headingSummary", "headingPhotos", "headingFeedback", "headingSignOff"][index]).value = heading);
     drawSponsors();
     drawGuests();
-    drawSentences();
+    drawFeedback();
     buildPhotoThumbnails();
     renderPreview();
   }
@@ -732,9 +741,9 @@ if (form) {
     saveTimer = window.setTimeout(async () => {
       try {
         await saveDraft(draft);
-        status("Saved on this device");
+        status("Saved locally");
       } catch (error) {
-        status("Could not save this draft", "error");
+        status("Save failed", "error");
         console.error("BoardKit could not save this report.", error);
       }
     }, 350);
@@ -750,12 +759,21 @@ if (form) {
     }
   }
 
+  function setMobileTab(tab: "edit" | "photos" | "preview" | "export"): void {
+    if (shell) shell.dataset.mobileView = tab;
+    document.querySelectorAll<HTMLButtonElement>(".mobile-tab").forEach((button) => {
+      const active = button.dataset.tab === tab;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    if (tab === "preview") {
+      window.requestAnimationFrame(applySheetScale);
+    }
+  }
+
   function validate(): boolean {
     let valid = true;
-    const requiredFields = ["projectNumber", "eventTitle", "date", "location", "committee", "whatHow"];
-    if (draft.showSignOffInBody) {
-      requiredFields.push("officerName", "officerDesignation", "officerClub");
-    }
+    const requiredFields = ["projectNumber", "eventTitle", "date", "location", "committee", "state", "whatHow"];
     for (const name of requiredFields) {
       const input = field<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(name);
       const missing = !input.value.trim();
@@ -768,63 +786,84 @@ if (form) {
     const letterheadMissing = !activeLetterheadSrc();
     letterheadError.textContent = letterheadMissing ? "Upload your club letterhead image before exporting." : "";
     if (letterheadMissing) valid = false;
+
     const photosError = byId<HTMLElement>("photos-error");
     photosError.textContent = draft.photos.length < 3 ? `Add at least 3 photos. You have ${draft.photos.length}.` : "";
     if (draft.photos.length < 3) valid = false;
-    if (draft.showSignOffInBody) {
-      const email = field<HTMLInputElement>("officerEmail");
-      if (email.value && !email.validity.valid) {
-        email.setAttribute("aria-invalid", "true");
-        valid = false;
-      }
-    }
+
     if (!valid) {
       const invalid = reportForm.querySelector<HTMLElement>('[aria-invalid="true"], .letterhead-error:not(:empty), #photos-error:not(:empty)');
+      if (invalid && window.innerWidth < 1024) {
+        if (invalid.closest('[data-group="photos"]')) setMobileTab("photos");
+        else setMobileTab("edit");
+      }
       invalid?.scrollIntoView({ behavior: "smooth", block: "center" });
-      if (invalid instanceof HTMLInputElement || invalid instanceof HTMLTextAreaElement || invalid instanceof HTMLSelectElement) invalid.focus();
+      if (invalid instanceof HTMLInputElement || invalid instanceof HTMLTextAreaElement || invalid instanceof HTMLSelectElement) {
+        invalid.focus();
+      }
     }
     return valid;
   }
 
-  function setSaved(value: unknown): void {
-    if (!value || typeof value !== "object") return;
-    const source = value as Record<string, unknown>;
-    const data = { ...draft, ...source, ...("letterhead" in source ? { letterhead: source.letterhead } : {}) };
-    draft = normalizedDraft(data);
-    setFormFromDraft(draft);
-  }
+  // Mobile bottom navigation tabs
+  document.querySelectorAll<HTMLButtonElement>(".mobile-tab").forEach((button) => {
+    button.addEventListener("click", () => {
+      const tab = button.dataset.tab as "edit" | "photos" | "preview" | "export";
+      if (tab) setMobileTab(tab);
+    });
+  });
 
+  // Form focus/edit tracking
   reportForm.addEventListener("focusin", (event) => {
     if (event.target instanceof Element) beginEdit(event.target);
   });
   reportForm.addEventListener("focusout", (event) => {
     if (event.target === activeEditor) activeEditor = null;
   });
+
+  // Inline live preview editing (text fields only, letterhead locked)
   pages.addEventListener("focusin", (event) => {
-    if (event.target instanceof Element) beginEdit(event.target);
-  });
-  pages.addEventListener("focusout", (event) => {
-    if (event.target === activeEditor) {
-      activeEditor = null;
-      window.setTimeout(renderPreview, 0);
+    if (event.target instanceof HTMLElement && event.target.dataset.field) {
+      beginEdit(event.target);
     }
+  });
+  pages.addEventListener("paste", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !target.dataset.field) return;
+    event.preventDefault();
+    const plain = event.clipboardData?.getData("text/plain") ?? "";
+    const sanitized = plain.replace(/\r?\n+/g, " ");
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    selection.deleteFromDocument();
+    const node = document.createTextNode(sanitized);
+    selection.getRangeAt(0).insertNode(node);
+    selection.collapse(node, node.length);
+    target.dispatchEvent(new Event("input", { bubbles: true }));
   });
   pages.addEventListener("input", (event) => {
     const target = event.target;
-    if (!(target instanceof HTMLElement) || !target.dataset.bind) return;
+    if (!(target instanceof HTMLElement) || !target.dataset.field) return;
     if (!activeEditor) beginEdit(target);
+    const dataField = target.dataset.field;
     const text = target.innerText.replace(/\u00a0/g, " ").trim();
-    const binding = target.dataset.bind;
-    setBoundValue(binding, text);
-    pages.querySelectorAll<HTMLElement>(`[data-bind="${CSS.escape(binding)}"]`).forEach((node) => {
+    setBoundValue(dataField, text);
+    pages.querySelectorAll<HTMLElement>(`[data-field="${CSS.escape(dataField)}"]`).forEach((node) => {
       if (node !== target) node.textContent = text;
     });
     scheduleSave();
   });
+  pages.addEventListener("focusout", (event) => {
+    if (event.target === activeEditor) {
+      activeEditor = null;
+      scheduleRerender(180);
+    }
+  });
 
+  // Form -> preview sync (debounced)
   reportForm.addEventListener("input", () => {
     draft = readForm();
-    renderPreview();
+    scheduleRerender(120);
     scheduleSave();
   });
   reportForm.addEventListener("change", () => {
@@ -832,6 +871,7 @@ if (form) {
     renderPreview();
     scheduleSave();
   });
+
   byId("add-sponsor").addEventListener("click", () => {
     beginEdit(byId("add-sponsor"));
     draft = readForm();
@@ -854,10 +894,11 @@ if (form) {
     beginEdit(byId("add-feedback"));
     draft = readForm();
     draft.feedback.push("");
-    drawSentences();
+    drawFeedback();
     scheduleSave();
     byId<HTMLDivElement>("feedback-rows").querySelector<HTMLTextAreaElement>("textarea:last-of-type")?.focus();
   });
+
   byId("generate-draft").addEventListener("click", () => {
     const aiMessage = byId<HTMLElement>("ai-status");
     draft = readForm();
@@ -875,16 +916,10 @@ if (form) {
     draft.projectSummary = generated.projectSummary;
     renderPreview();
     scheduleSave();
-    aiMessage.textContent = "Draft generated from your event details. Tap any line in the preview to edit.";
+    aiMessage.textContent = "Draft generated. Click any text inside the A4 preview to edit.";
+    if (window.innerWidth < 1024) setMobileTab("preview");
   });
 
-  form.querySelectorAll<HTMLSelectElement>("#letterhead-mode, #letterhead-preset").forEach((select) => {
-    select.addEventListener("change", () => {
-      draft = readForm();
-      renderPreview();
-      scheduleSave();
-    });
-  });
   letterheadInput.addEventListener("change", async () => {
     const file = letterheadInput.files?.[0];
     if (!file) return;
@@ -914,6 +949,7 @@ if (form) {
     renderPreview();
     scheduleSave();
   });
+
   photosInput.addEventListener("change", async () => {
     const selected = [...(photosInput.files ?? [])];
     photosInput.value = "";
@@ -941,17 +977,19 @@ if (form) {
     byId<HTMLButtonElement>("undo-edit").disabled = history.length === 0;
     scheduleSave();
   });
+
   byId("save-draft").addEventListener("click", async () => {
     window.clearTimeout(saveTimer);
     draft = readForm();
     try {
       await saveDraft(draft);
-      status("Draft saved on this device");
+      status("Saved locally");
     } catch (error) {
-      status("Could not save this draft", "error");
+      status("Save failed", "error");
       console.error("BoardKit could not save this report.", error);
     }
   });
+
   byId("print-report").addEventListener("click", async () => {
     draft = readForm();
     if (draft.whatHow.trim()) ensureGeneratedNarrative();
@@ -965,6 +1003,7 @@ if (form) {
       window.alert("A report image could not be prepared. Please re-upload the letterhead or photos and try again.");
     }
   });
+
   byId("clear-draft").addEventListener("click", async () => {
     if (!window.confirm("Clear this report and its saved images from this device?")) return;
     try {
@@ -1029,7 +1068,7 @@ if (form) {
           date: draft.date,
           time: draft.time,
           venue: draft.location,
-          participationMode: draft.participationMode,
+          participationMode: draft.state === "Collaborated" ? "Participated" : "Hosted",
           collaboratedWith: draft.collaboratedWith,
           committee: draft.committee,
           sponsors: draft.sponsors.filter(Boolean).join(", "),
@@ -1082,21 +1121,14 @@ if (form) {
   let resizeTimer: number | undefined;
   window.addEventListener("resize", () => {
     window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => {
-      pages.querySelectorAll<HTMLElement>(".report-page").forEach((page) => {
-        page.style.setProperty("--page-scale", String(page.clientWidth / 520));
-      });
-    }, 100);
+    resizeTimer = window.setTimeout(applySheetScale, 80);
   });
 
-  reportForm.querySelectorAll<HTMLDetailsElement>("details.form-card").forEach((section, index) => {
-    if (window.matchMedia("(max-width: 700px)").matches && index > 0) section.open = false;
-  });
   setFormFromDraft(draft);
   void loadDraft().then((saved) => {
-    if (saved) setSaved(saved);
+    if (saved) setFormFromDraft(saved);
   }).catch((error: unknown) => {
     console.error("BoardKit could not load its saved report.", error);
-    status("Local storage unavailable", "error");
+    status("Storage error", "error");
   });
 }

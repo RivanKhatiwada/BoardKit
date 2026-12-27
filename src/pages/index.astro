@@ -1,224 +1,269 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { modules } from "../modules/registry";
-import { committees, focusAreas, DEFAULT_LETTERHEAD_IMAGE, DEFAULT_LETTERHEAD_LABEL } from "../modules/event-report/model";
-import "../styles/event-report.css";
 
 const base = import.meta.env.BASE_URL.endsWith("/")
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
-const activeModules = modules.filter((module) => module.status === "available");
-const moduleHref = (href: string) => `${base}${href.replace(/^\/+/, "")}`;
+
+const launcherCards = [
+  {
+    id: "project-report",
+    title: "Project Report",
+    description: "Draft, edit inline on A4 letterhead, attach photos, and export print-ready PDF reports.",
+    href: `${base}event-report`,
+    icon: "▤",
+    active: true,
+    badge: "Active",
+  },
+  {
+    id: "minutes",
+    title: "Meeting Minutes",
+    description: "Capture agendas, attendance, discussions, dual signatures, and print-ready PDF records.",
+    href: `${base}minutes`,
+    icon: "≡",
+    active: true,
+    badge: "Active",
+  },
+  {
+    id: "director-report",
+    title: "Director Report",
+    description: "Compile committee projects in a 3-column table with signatures across all 5 committees.",
+    href: `${base}director-report`,
+    icon: "◈",
+    active: true,
+    badge: "Active",
+  },
+  {
+    id: "treasurer-reports",
+    title: "Treasurer Report",
+    description: "Summarize income, expenses, and balances for board review.",
+    href: null,
+    icon: "◷",
+    active: false,
+    badge: "v1.1",
+  },
+] as const;
 ---
 
-<BaseLayout>
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="Main navigation">
-      <a class="brand" href={base} aria-label="BoardKit home">
-        <span class="brand-mark" aria-hidden="true">b</span><span>boardkit</span>
+<BaseLayout title="BoardKit — Club board toolkit">
+  <div class="launcher-shell">
+    <header class="launcher-header">
+      <a class="launcher-brand" href={base} aria-label="BoardKit home">
+        <span class="launcher-brand-mark" aria-hidden="true">b</span>
+        <span>boardkit</span>
       </a>
-      <p class="nav-label">WORKSPACE</p>
-      <nav class="module-nav">
-        {activeModules.map((module) => (
-          <a class="nav-item active" href={moduleHref(module.href)} aria-current="page">
-            <span class="nav-icon" aria-hidden="true">▤</span>
-            <span>{module.label}</span>
-          </a>
+      <span class="launcher-pill">Local-first</span>
+    </header>
+
+    <main class="launcher-main">
+      <div class="launcher-intro">
+        <p class="launcher-eyebrow">BOARD TOOLKIT <span>·</span> WORKSPACE</p>
+        <h1>Choose a report module.</h1>
+        <p class="launcher-copy">Everything runs locally in your browser. Launch Project Report now — additional board modules arrive in v1.1.</p>
+      </div>
+
+      <section class="launcher-grid" aria-label="Available modules">
+        {launcherCards.map((card) => (
+          card.active && card.href ? (
+            <a class="launcher-card is-active" href={card.href}>
+              <div class="card-top">
+                <span class="card-icon" aria-hidden="true">{card.icon}</span>
+                <span class="card-badge badge-active">{card.badge}</span>
+              </div>
+              <h2>{card.title}</h2>
+              <p>{card.description}</p>
+              <span class="card-action">Open workspace <span aria-hidden="true">→</span></span>
+            </a>
+          ) : (
+            <article class="launcher-card is-gated" aria-disabled="true">
+              <div class="card-top">
+                <span class="card-icon" aria-hidden="true">{card.icon}</span>
+                <span class="card-badge badge-soon">{card.badge}</span>
+              </div>
+              <h2>{card.title}</h2>
+              <p>{card.description}</p>
+              <span class="card-action">Coming in {card.badge}</span>
+            </article>
+          )
         ))}
-      </nav>
-      <div class="sidebar-bottom">
-        <span class="privacy-dot" aria-hidden="true"></span>
-        <div><strong>Private by default</strong><small>Drafts stay on this device</small></div>
-      </div>
-    </aside>
-
-    <main class="main-content">
-      <header class="topbar">
-        <div class="breadcrumb"><span>Workspace</span><span class="crumb-separator">/</span><strong>Event reports</strong></div>
-        <div class="topbar-right">
-          <span class="local-status" id="local-status" role="status"><span></span> Saved locally</span>
-          <span class="avatar" aria-label="BoardKit workspace">B</span>
-        </div>
-      </header>
-
-      <section class="page-heading">
-        <div>
-          <p class="eyebrow">EVENT REPORT <span>·</span> SECRETARY WORKSPACE</p>
-          <h1>Make the work<br class="mobile-break" /> count on paper.</h1>
-          <p class="heading-copy">Capture the details, shape the story, and export a report that looks like it belongs to your club.</p>
-        </div>
-        <button type="button" class="button button-quiet" id="clear-draft">Clear report</button>
       </section>
-
-      <div class="workspace-grid">
-        <section class="editor-column" aria-label="Event report form">
-          <form id="report-form" novalidate>
-            <details class="form-card" open>
-              <summary class="section-title">
-                <span class="step-number">01</span>
-                <div><h2>Letterhead</h2><p>Full-page A4 letterhead repeated on every page.</p></div>
-                <span class="required-tag">Required</span>
-              </summary>
-              <div class="letterhead-active-card">
-                <img id="letterhead-thumb" src={DEFAULT_LETTERHEAD_IMAGE} alt="Active letterhead preview" class="letterhead-thumb" />
-                <div class="letterhead-active-meta">
-                  <strong id="letterhead-active-name">{DEFAULT_LETTERHEAD_LABEL}</strong>
-                  <small>Used as the full-page background for every report and photo page.</small>
-                  <div class="letterhead-active-actions">
-                    <label class="button button-quiet button-compact" for="custom-letterhead">Change letterhead</label>
-                    <button type="button" class="text-button" id="reset-letterhead" hidden>Reset to default</button>
-                  </div>
-                </div>
-              </div>
-              <input name="customLetterhead" id="custom-letterhead" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" />
-              <small class="file-hint letterhead-hint" id="letterhead-file-hint">PNG, JPG, or WEBP full-page A4 image recommended.</small>
-              <small class="field-error letterhead-error" id="letterhead-error" role="status"></small>
-              <div class="hidden-headings" aria-hidden="true">
-                <select name="letterheadMode" id="letterhead-mode"><option value="custom" selected>Upload image</option><option value="preset">Club preset</option></select>
-                <select name="letterheadPreset" id="letterhead-preset"><option value="interact" selected>Interact</option><option value="rotaract">Rotaract</option></select>
-                <input name="clubName" maxlength="120" value="Interact Club of Devbhumi" />
-                <input name="district" maxlength="160" value="District 3292" />
-              </div>
-            </details>
-
-            <details class="form-card" open>
-              <summary class="section-title">
-                <span class="step-number">02</span>
-                <div><h2>Project details</h2><p>The information people will look for first.</p></div>
-              </summary>
-              <div class="form-grid">
-                <label class="field"><span>Project no. <b>*</b></span><input name="projectNumber" required maxlength="80" placeholder="e.g. 02" /><small class="field-error" data-error="projectNumber"></small></label>
-                <label class="field"><span>Date <b>*</b></span><input name="date" type="date" required /><small class="field-error" data-error="date"></small></label>
-                <label class="field span-two"><span>Event title <b>*</b></span><input name="eventTitle" required maxlength="200" placeholder="e.g. A day for cleaner rivers" /><small class="field-error" data-error="eventTitle"></small></label>
-                <label class="field"><span>Location <b>*</b></span><input name="location" required maxlength="240" placeholder="Where did it take place?" /><small class="field-error" data-error="location"></small></label>
-                <label class="field"><span>Time</span><input name="time" maxlength="100" placeholder="09:00 onwards" /></label>
-                <label class="field"><span>Specified Committee <b>*</b></span>
-                  <select name="committee" required>
-                    <option value="">Choose a committee</option>
-                    {committees.map((committee) => <option value={committee}>{committee}</option>)}
-                  </select><small class="field-error" data-error="committee"></small>
-                </label>
-                <label class="field"><span>Area of Focus <b>*</b></span>
-                  <select name="areaOfFocus" required>
-                    {focusAreas.map((area) => <option value={area}>{area}</option>)}
-                  </select>
-                </label>
-                <fieldset class="field participation-field">
-                  <legend>Participation <b>*</b></legend>
-                  <div class="segmented-control"><label><input type="radio" name="participationMode" value="Hosted" checked /><span>Hosted</span></label><label><input type="radio" name="participationMode" value="Participated" /><span>Participated</span></label></div>
-                </fieldset>
-                <label class="field span-two"><span>Collaborated with <small>(optional)</small></span><input name="collaboratedWith" maxlength="400" placeholder="Club, school, or partner organization" /></label>
-                <div class="field span-two repeatable-section">
-                  <div class="field-heading"><label for="sponsor-row-0"><span id="sponsor-label">Sponsoring Organization</span> <small>(optional)</small></label><button type="button" class="text-button" id="add-sponsor">＋ Add organization</button></div>
-                  <div id="sponsor-rows" class="repeatable-rows"></div>
-                </div>
-                <div class="field span-two repeatable-section">
-                  <div class="field-heading"><span id="guest-label">Guest <small>(optional)</small></span><button type="button" class="text-button" id="add-guest">＋ Add a guest</button></div>
-                  <div id="guest-rows" class="repeatable-rows"></div>
-                </div>
-              </div>
-            </details>
-
-            <details class="form-card" open>
-              <summary class="section-title">
-                <span class="step-number">03</span>
-                <div><h2>Event notes</h2><p>Share quick notes — we'll draft the 5–6 line intro &amp; 3-paragraph summary.</p></div>
-              </summary>
-              <div class="form-grid">
-                <label class="field span-two">
-                  <span>What was done &amp; how? <b>*</b></span>
-                  <textarea name="whatHow" required rows="4" maxlength="3000" placeholder="e.g. Members visited a local tea factory, toured the processing line from raw leaf to packaging, and discussed cooperative supply chains with staff."></textarea>
-                  <small class="field-error" data-error="whatHow"></small>
-                </label>
-                <label class="field span-two">
-                  <span>Theme <small>(optional)</small></span>
-                  <input name="theme" maxlength="200" placeholder="e.g. Basic Education and Literacy" />
-                </label>
-                <label class="field span-two">
-                  <span>Key outcome / takeaway <small>(optional)</small></span>
-                  <textarea name="outcome" rows="2" maxlength="1500" placeholder="e.g. Students gained hands-on insight into local industry, teamwork, and career pathways."></textarea>
-                </label>
-              </div>
-              <div class="generate-row">
-                <button type="button" class="button button-primary" id="generate-draft"><span aria-hidden="true">↻</span><span>Generate intro &amp; summary</span></button>
-                <small class="generate-hint">Uses your details above. Edit any line directly in the preview.</small>
-              </div>
-            </details>
-
-            <details class="form-card" open>
-              <summary class="section-title">
-                <span class="step-number">04</span>
-                <div><h2>Photos &amp; feedback</h2><p>Add the moments and voices that bring the project to life.</p></div>
-                <span class="photo-count" id="photo-count">0 / 3 photos</span>
-              </summary>
-              <label class="photo-drop" for="photos">
-                <span class="upload-mark" aria-hidden="true">↑</span><span><strong>Choose event photos</strong><small>At least 3 images before export</small></span>
-                <input id="photos" name="photos" type="file" accept="image/*" multiple />
-              </label>
-              <div id="photo-thumbnails" class="photo-thumbnails"></div>
-              <p class="field-error photo-error" id="photos-error" role="status"></p>
-              <div class="field guest-section feedback-form">
-                <div class="field-heading"><span id="feedback-label">Feedback <small>(optional)</small></span><button type="button" class="text-button" id="add-feedback">＋ Add a sentence</button></div>
-                <div id="feedback-rows" class="repeatable-rows"></div>
-              </div>
-            </details>
-
-            <details class="form-card">
-              <summary class="section-title">
-                <span class="step-number">05</span>
-                <div><h2>Sign-off</h2><p>Optional — off by default since the club letterhead includes it.</p></div>
-              </summary>
-              <label class="checkbox-field">
-                <input type="checkbox" name="showSignOffInBody" id="show-signoff-toggle" />
-                <span>Include sign-off block inside the report body (use if your uploaded letterhead doesn't print one)</span>
-              </label>
-              <div class="form-grid signoff-fields" id="signoff-fields" hidden>
-                <label class="field"><span>Officer name <b>*</b></span><input name="officerName" maxlength="120" placeholder="Name" /><small class="field-error" data-error="officerName"></small></label>
-                <label class="field"><span>Designation <b>*</b></span><input name="officerDesignation" maxlength="120" placeholder="e.g. Club Secretary" /><small class="field-error" data-error="officerDesignation"></small></label>
-                <label class="field"><span>Club <b>*</b></span><input name="officerClub" maxlength="120" placeholder="Club name" /><small class="field-error" data-error="officerClub"></small></label>
-                <label class="field"><span>Address</span><input name="officerAddress" maxlength="240" placeholder="City, district" /></label>
-                <label class="field"><span>Email</span><input name="officerEmail" type="email" maxlength="160" placeholder="name@example.org" /></label>
-                <label class="field"><span>Phone</span><input name="officerPhone" type="tel" maxlength="40" placeholder="+977 ..." /></label>
-              </div>
-            </details>
-
-            <div class="hidden-headings" aria-hidden="true">
-              <input name="headingAbout" value="About:" /><input name="headingIntroduction" value="Introduction:" />
-              <input name="headingSummary" value="Project Summary:" /><input name="headingPhotos" value="Photos:" />
-              <input name="headingFeedback" value="Feedback:" /><input name="headingSignOff" value="Submitted by" />
-            </div>
-            <p class="form-footnote"><span aria-hidden="true">◉</span> Draft text saves in localStorage. Photos are kept in this browser.</p>
-          </form>
-        </section>
-
-        <aside class="preview-column" aria-label="Live report preview">
-          <div class="preview-heading">
-            <div><span class="preview-kicker">LIVE PREVIEW</span><h2>Report pages</h2></div>
-            <span class="edit-hint">Tap or click text to edit</span>
-          </div>
-          <p class="ai-status" id="ai-status" role="status" aria-live="polite"></p>
-          <article class="report-pages" id="report-preview" aria-label="Inline editable event report preview"></article>
-        </aside>
-      </div>
     </main>
-
-    <footer class="action-bar" aria-label="Report actions">
-      <button type="button" class="button button-quiet undo-button" id="undo-edit" disabled><span aria-hidden="true">↶</span><span>Undo</span></button>
-      <button type="button" class="button button-quiet save-button" id="save-draft"><span aria-hidden="true">✓</span><span>Save draft</span></button>
-      <button type="button" class="button button-ai" id="polish-report"><span aria-hidden="true">✦</span><span>Polish</span></button>
-      <button type="button" class="button button-primary export-button" id="print-report"><span aria-hidden="true">↗</span><span>Export PDF</span></button>
-    </footer>
-
-    <nav class="mobile-nav" aria-label="Modules">
-      {activeModules.map((module) => (
-        <a class="mobile-nav-item active" href={moduleHref(module.href)} aria-current="page">
-          <span aria-hidden="true">▤</span>
-          <small>Reports</small>
-        </a>
-      ))}
-    </nav>
   </div>
-  <script>
-    import "../modules/event-report/client";
-  </script>
 </BaseLayout>
+
+<style>
+  .launcher-shell {
+    min-height: 100vh;
+    background: #121915;
+    color: #e6ede8;
+    display: flex;
+    flex-direction: column;
+  }
+  .launcher-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 24px;
+    border-bottom: 1px solid #2a3b31;
+    background: #18221c;
+  }
+  .launcher-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #e6ede8;
+    font: 800 20px/1 "Manrope", sans-serif;
+    letter-spacing: -0.9px;
+    text-decoration: none;
+  }
+  .launcher-brand-mark {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: 9px 9px 9px 3px;
+    background: #589c6d;
+    color: #121915;
+    font: 800 21px/1 "Manrope", sans-serif;
+    letter-spacing: -2px;
+  }
+  .launcher-pill {
+    padding: 5px 10px;
+    border: 1px solid #2a3b31;
+    border-radius: 999px;
+    background: #121915;
+    color: #95a69b;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .launcher-main {
+    width: 100%;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 52px 24px 72px;
+  }
+  .launcher-intro {
+    margin-bottom: 34px;
+  }
+  .launcher-eyebrow {
+    margin: 0 0 10px;
+    color: #c9a24b;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+  }
+  .launcher-eyebrow span {
+    padding: 0 4px;
+    color: #589c6d;
+  }
+  .launcher-intro h1 {
+    margin: 0 0 10px;
+    font: 700 clamp(28px, 4vw, 38px)/1.12 "Manrope", sans-serif;
+    letter-spacing: -1px;
+    color: #e6ede8;
+  }
+  .launcher-copy {
+    max-width: 560px;
+    margin: 0;
+    color: #95a69b;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .launcher-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .launcher-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 196px;
+    padding: 22px;
+    border: 1px solid #2a3b31;
+    border-radius: 12px;
+    background: #18221c;
+    color: #e6ede8;
+    text-decoration: none;
+    transition: border-color 0.16s, transform 0.16s, background 0.16s;
+  }
+  .launcher-card.is-active {
+    border-color: #3d5a46;
+  }
+  .launcher-card.is-active:hover {
+    border-color: #c9a24b;
+    transform: translateY(-2px);
+    background: #1d2a22;
+  }
+  .launcher-card.is-gated {
+    opacity: 0.72;
+    cursor: default;
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .card-icon {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border: 1px solid #2a3b31;
+    border-radius: 9px;
+    background: #121915;
+    color: #95a69b;
+    font-size: 18px;
+  }
+  .is-active .card-icon {
+    border-color: #3d6b4c;
+    background: #1e3126;
+    color: #589c6d;
+  }
+  .card-badge {
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  .badge-active {
+    border: 1px solid #3d6b4c;
+    background: #1e3126;
+    color: #7cc091;
+  }
+  .badge-soon {
+    border: 1px solid #6b5829;
+    background: #231f14;
+    color: #c9a24b;
+  }
+  .launcher-card h2 {
+    margin: 0 0 8px;
+    font: 700 18px/1.25 "Manrope", sans-serif;
+    letter-spacing: -0.3px;
+  }
+  .launcher-card p {
+    margin: 0 0 20px;
+    color: #95a69b;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .card-action {
+    margin-top: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #95a69b;
+  }
+  .is-active .card-action {
+    color: #589c6d;
+  }
+  @media (max-width: 640px) {
+    .launcher-header { padding: 14px 16px; }
+    .launcher-main { padding: 32px 16px 48px; }
+    .launcher-grid { grid-template-columns: 1fr; gap: 12px; }
+    .launcher-card { min-height: 164px; padding: 18px; }
+  }
+</style>

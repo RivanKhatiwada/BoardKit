@@ -9,7 +9,8 @@ export interface BoardModule {
 }
 
 export const modules: BoardModule[] = [
-  { id: "event-report", label: "Event reports", href: "/", status: "available" },
+  { id: "event-report", label: "Project Report", href: "/event-report", status: "available" },
   minutesModule,
+  { id: "director-report", label: "Director Report", href: "/director-report", status: "available" },
   treasurerReportsModule,
 ];

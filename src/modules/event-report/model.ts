@@ -29,19 +29,18 @@ export const letterheadPresets = {
   rotaract: { label: "Rotaract", accent: "#8f3152", mark: "R" },
 } as const;
 
+export const eventStates = [
+  "Organized",
+  "Co-hosted",
+  "Collaborated",
+] as const;
+
+export type EventState = (typeof eventStates)[number];
+
 export interface Guest {
   name: string;
   designation: string;
   club: string;
-}
-
-export interface OfficerSignOff {
-  name: string;
-  designation: string;
-  club: string;
-  address: string;
-  email: string;
-  phone: string;
 }
 
 export interface ReportHeadings {
@@ -50,7 +49,6 @@ export interface ReportHeadings {
   summary: string;
   photos: string;
   feedback: string;
-  signOff: string;
 }
 
 export interface EventReport {
@@ -66,12 +64,12 @@ export interface EventReport {
   date: string;
   time: string;
   location: string;
-  participationMode: "Hosted" | "Participated";
   collaboratedWith: string;
   committee: string;
   sponsors: string[];
   guests: Guest[];
   areaOfFocus: (typeof focusAreas)[number];
+  state: EventState;
   theme: string;
   whatHow: string;
   outcome: string;
@@ -79,8 +77,6 @@ export interface EventReport {
   projectSummary: string[];
   photos: string[];
   feedback: string[];
-  showSignOffInBody: boolean;
-  signOff: OfficerSignOff;
   headings: ReportHeadings;
 }
 
@@ -97,12 +93,12 @@ export const emptyReport = (): EventReport => ({
   date: "",
   time: "",
   location: "",
-  participationMode: "Hosted",
   collaboratedWith: "",
   committee: "",
   sponsors: [],
   guests: [],
   areaOfFocus: "None",
+  state: "Organized",
   theme: "",
   whatHow: "",
   outcome: "",
@@ -110,15 +106,12 @@ export const emptyReport = (): EventReport => ({
   projectSummary: ["", "", ""],
   photos: [],
   feedback: [],
-  showSignOffInBody: false,
-  signOff: { name: "", designation: "", club: "", address: "", email: "", phone: "" },
   headings: {
     about: "About:",
     introduction: "Introduction:",
     summary: "Project Summary:",
     photos: "Photos:",
     feedback: "Feedback:",
-    signOff: "Submitted by",
   },
 });
 
@@ -166,7 +159,11 @@ export function generateReportDraft(report: EventReport): {
   const guests = report.guests.filter((g) => g.name.trim());
   const whatHowSentences = splitSentences(report.whatHow);
   const outcomeSentences = splitSentences(report.outcome);
-  const actionVerb = report.participationMode === "Participated" ? "participated in" : "organized";
+  const actionVerb = report.state === "Co-hosted"
+    ? "co-hosted"
+    : report.state === "Collaborated"
+      ? "collaborated on"
+      : "organized";
 
   // Build 5–6 sentence Introduction
   const intro: string[] = [];

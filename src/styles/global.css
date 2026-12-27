@@ -1,14 +1,16 @@
 :root {
-  color-scheme: light;
-  --ink: #172622;
-  --muted: #74817b;
-  --line: #e2e8e3;
-  --canvas: #f5f7f5;
-  --paper: #fff;
-  --green: #245c49;
-  --green-dark: #194533;
-  --mint: #e8f1eb;
-  --orange: #e09b5f;
+  color-scheme: dark;
+  --ink: #e6ede8;
+  --muted: #95a69b;
+  --line: #2a3b31;
+  --canvas: #121915;
+  --paper: #18221c;
+  --green: #589c6d;
+  --green-dark: #458258;
+  --mint: #1e3126;
+  --gold: #c9a24b;
+  --orange: #c9a24b;
+  --danger: #d9776c;
   font-family: "DM Sans", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -20,25 +22,10 @@ body { margin: 0; color: var(--ink); background: var(--canvas); }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
-  outline: 3px solid #9ac6ab;
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --ink: #e7eee9;
-    --muted: #a4b2aa;
-    --line: #33423a;
-    --canvas: #161e19;
-    --paper: #1d2922;
-    --green: #a4d3b1;
-    --green-dark: #bedfc7;
-    --mint: #263b2e;
-    --orange: #e4ad78;
-  }
 }

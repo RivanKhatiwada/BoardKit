@@ -1,0 +1,192 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { committees, eventStates, focusAreas, DEFAULT_LETTERHEAD_IMAGE, DEFAULT_LETTERHEAD_LABEL } from "../modules/event-report/model";
+import "../styles/event-report.css";
+
+const base = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+---
+
+<BaseLayout>
+  <div class="workspace-shell" data-mobile-view="edit">
+    <aside class="editor-panel" aria-label="Event report controls">
+      <header class="panel-header">
+        <a class="brand" href={base} aria-label="BoardKit home">
+          <span class="brand-mark" aria-hidden="true">b</span><span>boardkit</span>
+        </a>
+        <div class="panel-header-meta">
+          <a class="text-button" href={base} aria-label="Back to Home launcher">← Home</a>
+          <span class="local-status" id="local-status" role="status"><span></span>Saved locally</span>
+          <button type="button" class="text-button clear-link" id="clear-draft">Clear</button>
+        </div>
+      </header>
+
+      <div class="panel-scroll">
+        <form id="report-form" novalidate>
+          <div class="panel-group" data-group="edit">
+            <details class="form-card" open>
+              <summary class="section-title">
+                <span class="step-number">01</span>
+                <div><h2>Letterhead</h2><p>Locked full-page A4 background on every page.</p></div>
+                <span class="required-tag">Required</span>
+              </summary>
+              <div class="letterhead-active-card">
+                <img id="letterhead-thumb" src={DEFAULT_LETTERHEAD_IMAGE} alt="Active letterhead preview" class="letterhead-thumb" draggable="false" />
+                <div class="letterhead-active-meta">
+                  <strong id="letterhead-active-name">{DEFAULT_LETTERHEAD_LABEL}</strong>
+                  <small>Static non-editable background for all report pages.</small>
+                  <div class="letterhead-active-actions">
+                    <label class="button button-quiet button-compact" for="custom-letterhead">Change letterhead</label>
+                    <button type="button" class="text-button" id="reset-letterhead" hidden>Reset to default</button>
+                  </div>
+                </div>
+              </div>
+              <input name="customLetterhead" id="custom-letterhead" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" />
+              <small class="file-hint letterhead-hint" id="letterhead-file-hint">PNG, JPG, or WEBP full-page A4 image recommended.</small>
+              <small class="field-error letterhead-error" id="letterhead-error" role="status"></small>
+              <div class="hidden-headings" aria-hidden="true">
+                <select name="letterheadMode" id="letterhead-mode"><option value="custom" selected>Upload image</option><option value="preset">Club preset</option></select>
+                <select name="letterheadPreset" id="letterhead-preset"><option value="interact" selected>Interact</option><option value="rotaract">Rotaract</option></select>
+                <input name="clubName" maxlength="120" value="Interact Club of Devbhumi" />
+                <input name="district" maxlength="160" value="District 3292" />
+              </div>
+            </details>
+
+            <details class="form-card" open>
+              <summary class="section-title">
+                <span class="step-number">02</span>
+                <div><h2>Project details</h2><p>Core metadata shown at the top of page 1.</p></div>
+              </summary>
+              <div class="form-grid">
+                <label class="field"><span>Project no. <b>*</b></span><input name="projectNumber" required maxlength="80" placeholder="e.g. 02" /><small class="field-error" data-error="projectNumber"></small></label>
+                <label class="field"><span>Date <b>*</b></span><input name="date" type="date" required /><small class="field-error" data-error="date"></small></label>
+                <label class="field span-two"><span>Event title <b>*</b></span><input name="eventTitle" required maxlength="200" placeholder="e.g. A day for cleaner rivers" /><small class="field-error" data-error="eventTitle"></small></label>
+                <label class="field"><span>Location <b>*</b></span><input name="location" required maxlength="240" placeholder="Venue / location" /><small class="field-error" data-error="location"></small></label>
+                <label class="field"><span>Time</span><input name="time" maxlength="100" placeholder="09:00 onwards" /></label>
+                <label class="field span-two"><span>Specified Committee <b>*</b></span>
+                  <select name="committee" required>
+                    <option value="">Choose a committee</option>
+                    {committees.map((committee) => <option value={committee}>{committee}</option>)}
+                  </select><small class="field-error" data-error="committee"></small>
+                </label>
+                <label class="field span-two"><span>Area of Focus <b>*</b></span>
+                  <select name="areaOfFocus" required>
+                    {focusAreas.map((area) => <option value={area}>{area}</option>)}
+                  </select>
+                </label>
+                <label class="field span-two"><span>State <b>*</b></span>
+                  <select name="state" required>
+                    {eventStates.map((item) => <option value={item}>{item}</option>)}
+                  </select><small class="field-error" data-error="state"></small>
+                </label>
+                <label class="field span-two"><span>Collaborated with <small>(optional)</small></span><input name="collaboratedWith" maxlength="400" placeholder="Club, school, or partner organization" /></label>
+                <div class="field span-two repeatable-section">
+                  <div class="field-heading"><label for="sponsor-row-0"><span id="sponsor-label">Sponsoring Organization</span> <small>(optional)</small></label><button type="button" class="text-button" id="add-sponsor">＋ Add</button></div>
+                  <div id="sponsor-rows" class="repeatable-rows"></div>
+                </div>
+                <div class="field span-two repeatable-section">
+                  <div class="field-heading"><span id="guest-label">Guest <small>(optional)</small></span><button type="button" class="text-button" id="add-guest">＋ Add</button></div>
+                  <div id="guest-rows" class="repeatable-rows"></div>
+                </div>
+              </div>
+            </details>
+
+            <details class="form-card" open>
+              <summary class="section-title">
+                <span class="step-number">03</span>
+                <div><h2>Event notes</h2><p>Quick notes to draft the 5–6 line intro &amp; 3-paragraph summary.</p></div>
+              </summary>
+              <div class="form-grid">
+                <label class="field span-two">
+                  <span>What was done &amp; how? <b>*</b></span>
+                  <textarea name="whatHow" required rows="4" maxlength="3000" placeholder="Describe what happened, how it was organized, and what participants did."></textarea>
+                  <small class="field-error" data-error="whatHow"></small>
+                </label>
+                <label class="field span-two">
+                  <span>Theme <small>(optional)</small></span>
+                  <input name="theme" maxlength="200" placeholder="e.g. Basic Education and Literacy" />
+                </label>
+                <label class="field span-two">
+                  <span>Key outcome / takeaway <small>(optional)</small></span>
+                  <textarea name="outcome" rows="2" maxlength="1500" placeholder="e.g. Students gained hands-on insight into local industry and teamwork."></textarea>
+                </label>
+              </div>
+              <div class="generate-row">
+                <button type="button" class="button button-primary" id="generate-draft"><span aria-hidden="true">↻</span><span>Generate intro &amp; summary</span></button>
+                <small class="generate-hint">Edit any line directly inside the A4 preview.</small>
+              </div>
+            </details>
+          </div>
+
+          <div class="panel-group" data-group="photos">
+            <details class="form-card" open>
+              <summary class="section-title">
+                <span class="step-number">04</span>
+                <div><h2>Photos &amp; feedback</h2><p>Add at least 3 photos and optional feedback points.</p></div>
+                <span class="photo-count" id="photo-count">0 / 3 photos</span>
+              </summary>
+              <label class="photo-drop" for="photos">
+                <span class="upload-mark" aria-hidden="true">↑</span><span><strong>Choose event photos</strong><small>At least 3 images required before export</small></span>
+                <input id="photos" name="photos" type="file" accept="image/*" multiple />
+              </label>
+              <div id="photo-thumbnails" class="photo-thumbnails"></div>
+              <p class="field-error photo-error" id="photos-error" role="status"></p>
+              <div class="field guest-section feedback-form">
+                <div class="field-heading"><span id="feedback-label">Feedback <small>(optional)</small></span><button type="button" class="text-button" id="add-feedback">＋ Add a sentence</button></div>
+                <div id="feedback-rows" class="repeatable-rows"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="hidden-headings" aria-hidden="true">
+            <input name="headingAbout" value="About:" /><input name="headingIntroduction" value="Introduction:" />
+            <input name="headingSummary" value="Project Summary:" /><input name="headingPhotos" value="Photos:" />
+            <input name="headingFeedback" value="Feedback:" />
+          </div>
+        </form>
+
+        <section class="panel-group panel-actions-card" data-group="export" aria-label="Export and AI controls">
+          <p class="eyebrow">EXPORT &amp; AI</p>
+          <p class="ai-status" id="ai-status" role="status" aria-live="polite"></p>
+          <div class="panel-action-grid">
+            <button type="button" class="button button-quiet" id="undo-edit" disabled><span aria-hidden="true">↶</span><span>Undo edit</span></button>
+            <button type="button" class="button button-quiet" id="save-draft"><span aria-hidden="true">✓</span><span>Save draft</span></button>
+            <button type="button" class="button button-ai" id="polish-report"><span aria-hidden="true">✦</span><span>Polish with AI</span></button>
+            <button type="button" class="button button-primary" id="print-report"><span aria-hidden="true">↗</span><span>Export PDF</span></button>
+          </div>
+          <p class="form-footnote"><span aria-hidden="true">◉</span> Drafts stay on this device. Enable background graphics when saving PDF.</p>
+        </section>
+      </div>
+    </aside>
+
+    <main class="preview-stage" aria-label="Live A4 report preview">
+      <div class="preview-stage-header">
+        <div>
+          <span class="preview-kicker">LIVE A4 PREVIEW</span>
+          <h1>Event report</h1>
+        </div>
+        <span class="edit-hint">Click text to edit · Letterhead locked</span>
+      </div>
+      <div class="report-pages" id="report-preview" aria-label="Inline editable event report preview"></div>
+    </main>
+
+    <nav class="mobile-bottom-nav" aria-label="Workspace sections">
+      <button type="button" class="mobile-tab active" data-tab="edit" aria-pressed="true">
+        <span aria-hidden="true">✎</span><small>Edit</small>
+      </button>
+      <button type="button" class="mobile-tab" data-tab="photos" aria-pressed="false">
+        <span aria-hidden="true">▣</span><small>Photos</small>
+      </button>
+      <button type="button" class="mobile-tab" data-tab="preview" aria-pressed="false">
+        <span aria-hidden="true">▤</span><small>Preview</small>
+      </button>
+      <button type="button" class="mobile-tab" data-tab="export" aria-pressed="false">
+        <span aria-hidden="true">↗</span><small>Export/AI</small>
+      </button>
+    </nav>
+  </div>
+  <script>
+    import "../modules/event-report/client";
+  </script>
+</BaseLayout>
