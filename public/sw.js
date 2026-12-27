@@ -1,11 +1,13 @@
-const CACHE_NAME = "boardkit-shell-v1";
+const CACHE_NAME = "boardkit-shell-v2";
+const SCOPE_URL = self.registration.scope;
 const APP_SHELL = [
-  "/",
-  "/manifest.webmanifest",
-  "/icons/boardkit.svg",
-  "/icons/boardkit-192.png",
-  "/icons/boardkit-512.png",
-];
+  "./",
+  "manifest.webmanifest",
+  "icons/boardkit.svg",
+  "icons/boardkit-192.png",
+  "icons/boardkit-512.png",
+  "letterheads/interact-devbhumi.png",
+].map((asset) => new URL(asset, SCOPE_URL).toString());
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
@@ -27,9 +29,9 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then((response) => {
       const copy = response.clone();
-      void caches.open(CACHE_NAME).then((cache) => cache.put("/", copy));
+      void caches.open(CACHE_NAME).then((cache) => cache.put(SCOPE_URL, copy));
       return response;
-    }).catch(async () => (await caches.match(request)) ?? (await caches.match("/"))));
+    }).catch(async () => (await caches.match(request)) ?? (await caches.match(SCOPE_URL))));
     return;
   }
 

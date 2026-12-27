@@ -4,19 +4,23 @@ import { modules } from "../modules/registry";
 import { committees, focusAreas, DEFAULT_LETTERHEAD_IMAGE, DEFAULT_LETTERHEAD_LABEL } from "../modules/event-report/model";
 import "../styles/event-report.css";
 
+const base = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
 const activeModules = modules.filter((module) => module.status === "available");
+const moduleHref = (href: string) => `${base}${href.replace(/^\/+/, "")}`;
 ---
 
 <BaseLayout>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Main navigation">
-      <a class="brand" href="/" aria-label="BoardKit home">
+      <a class="brand" href={base} aria-label="BoardKit home">
         <span class="brand-mark" aria-hidden="true">b</span><span>boardkit</span>
       </a>
       <p class="nav-label">WORKSPACE</p>
       <nav class="module-nav">
         {activeModules.map((module) => (
-          <a class="nav-item active" href={module.href} aria-current="page">
+          <a class="nav-item active" href={moduleHref(module.href)} aria-current="page">
             <span class="nav-icon" aria-hidden="true">▤</span>
             <span>{module.label}</span>
           </a>
@@ -207,7 +211,7 @@ const activeModules = modules.filter((module) => module.status === "available");
 
     <nav class="mobile-nav" aria-label="Modules">
       {activeModules.map((module) => (
-        <a class="mobile-nav-item active" href={module.href} aria-current="page">
+        <a class="mobile-nav-item active" href={moduleHref(module.href)} aria-current="page">
           <span aria-hidden="true">▤</span>
           <small>Reports</small>
         </a>

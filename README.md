@@ -1,5 +1,7 @@
 # BoardKit
 
+**Live app:** [https://rivankhatiwada.github.io/BoardKit/](https://rivankhatiwada.github.io/BoardKit/)
+
 BoardKit is a local-first toolkit for club boards to prepare clear, consistent event reports. It starts with an event report maker and is structured to grow into minutes and finance tools without requiring an application server.
 
 Reports are created in your browser and stored on your device. An optional Cloudflare Worker can polish report wording with Workers AI; the rest of the app works without it.

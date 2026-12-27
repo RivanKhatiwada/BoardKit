@@ -2,5 +2,6 @@ import { defineConfig } from "astro/config";
 
 export default defineConfig({
   output: "static",
-  site: "https://boardkit.example",
+  site: "https://rivankhatiwada.github.io",
+  base: "/BoardKit",
 });

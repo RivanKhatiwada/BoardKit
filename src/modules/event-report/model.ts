@@ -17,7 +17,11 @@ export const focusAreas = [
   "Environment",
 ] as const;
 
-export const DEFAULT_LETTERHEAD_IMAGE = "/letterheads/interact-devbhumi.png";
+const BASE_URL = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
+export const DEFAULT_LETTERHEAD_IMAGE = `${BASE_URL}letterheads/interact-devbhumi.png`;
 export const DEFAULT_LETTERHEAD_LABEL = "Interact Club of Devbhumi (default)";
 
 export const letterheadPresets = {

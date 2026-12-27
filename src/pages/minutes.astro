@@ -1,14 +1,17 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import "../styles/event-report.css";
+const base = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
 ---
 
 <BaseLayout title="Meeting minutes · BoardKit">
   <main class="module-placeholder">
-    <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">b</span><span>boardkit</span></a>
+    <a href={base} class="brand"><span class="brand-mark" aria-hidden="true">b</span><span>boardkit</span></a>
     <p class="eyebrow">MODULE <span>·</span> COMING SOON</p>
     <h1>Meeting minutes</h1>
     <p class="placeholder-copy">This module is disabled in BoardKit v1 while we focus on Event Reports. Your module configuration is preserved for a future release.</p>
-    <a href="/" class="button button-primary">Back to event reports</a>
+    <a href={base} class="button button-primary">Back to event reports</a>
   </main>
 </BaseLayout>
