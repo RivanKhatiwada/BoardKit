@@ -1,0 +1,303 @@
+/* Shared Glassmorphic + Jelly Workspace UI Chrome (screen-only).
+   Does NOT modify any A4 print sheet, document typography, or @media print rules. */
+@media screen {
+  .workspace-shell,
+  .minutes-shell,
+  .director-shell,
+  .treasurer-shell {
+    background:
+      radial-gradient(900px 520px at 8% -6%, rgba(88, 156, 109, 0.16), transparent 62%),
+      radial-gradient(760px 460px at 95% 18%, rgba(201, 162, 75, 0.09), transparent 62%),
+      radial-gradient(700px 480px at 55% 108%, rgba(88, 156, 109, 0.1), transparent 60%),
+      var(--canvas);
+  }
+
+  /* Frosted glass side panels */
+  .editor-panel,
+  .minutes-panel,
+  .director-panel,
+  .treasurer-panel {
+    background: rgba(20, 29, 24, 0.74);
+    backdrop-filter: blur(20px) saturate(135%);
+    -webkit-backdrop-filter: blur(20px) saturate(135%);
+    border-right: 1px solid var(--glass-border);
+    box-shadow: 6px 0 32px rgba(0, 0, 0, 0.28);
+  }
+
+  /* Sticky glass panel headers */
+  .panel-header,
+  .minutes-panel-header,
+  .director-panel-header,
+  .treasurer-panel-header {
+    background: rgba(18, 25, 21, 0.78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--glass-border);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  /* Jelly organic brand mark bubble */
+  .brand-mark,
+  .minutes-brand-mark,
+  .director-brand-mark,
+  .treasurer-brand-mark {
+    border-radius: 44% 56% 48% 52% / 50% 44% 56% 50%;
+    background: linear-gradient(145deg, #74bf8b, #3d754f);
+    color: #0f1612;
+    box-shadow: var(--shadow-jelly);
+    transition: transform 0.42s var(--ease-jelly), border-radius 0.42s var(--ease-jelly);
+  }
+  .brand:hover .brand-mark,
+  .minutes-brand:hover .minutes-brand-mark,
+  .director-brand:hover .director-brand-mark,
+  .treasurer-brand:hover .treasurer-brand-mark {
+    transform: rotate(-7deg) scale(1.08);
+    border-radius: 54% 46% 42% 58% / 44% 56% 44% 56%;
+  }
+
+  /* Smooth scroll area with custom scrollbar */
+  .panel-scroll,
+  .minutes-panel-scroll,
+  .director-panel-scroll,
+  .treasurer-panel-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(149, 166, 155, 0.3) transparent;
+  }
+
+  /* Glass form cards */
+  .form-card,
+  .m-card,
+  .d-card,
+  .t-card,
+  .panel-actions-card,
+  .m-actions-card,
+  .d-actions-card,
+  .t-actions-card {
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(24, 34, 28, 0.62) 48%, rgba(18, 25, 21, 0.72) 100%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 10px 26px rgba(0, 0, 0, 0.24);
+    transition: border-color 0.22s ease, box-shadow 0.26s ease;
+  }
+  .form-card:hover,
+  .m-card:hover,
+  .d-card:hover,
+  .t-card:hover {
+    border-color: rgba(124, 192, 145, 0.26);
+  }
+
+  /* Jelly step number bubbles */
+  .step-number,
+  .m-step,
+  .d-step,
+  .t-step {
+    width: 28px;
+    height: 28px;
+    border-radius: 42% 58% 46% 54% / 54% 44% 56% 46%;
+    background: linear-gradient(145deg, #74bf8b, #3d754f);
+    color: #0e1511;
+    font-weight: 800;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 4px 10px rgba(0, 0, 0, 0.26);
+  }
+
+  /* Clean recessed glass inputs */
+  .field input:not([type="file"]),
+  .field select,
+  .field textarea,
+  .m-field input,
+  .m-field select,
+  .m-row input,
+  .m-row textarea,
+  .d-field input,
+  .d-field select,
+  .d-project-fields input,
+  .t-field input,
+  .t-entry-fields input,
+  .sig-typed-input,
+  .d-sig-typed,
+  .t-sig-typed {
+    border: 1px solid rgba(230, 237, 232, 0.12);
+    border-radius: 10px;
+    background: rgba(12, 18, 15, 0.65);
+    color: var(--ink);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.24);
+    transition: border-color 0.18s ease, box-shadow 0.2s ease, background 0.18s ease;
+  }
+  .field input:not([type="file"]):focus,
+  .field select:focus,
+  .field textarea:focus,
+  .m-field input:focus,
+  .m-field select:focus,
+  .m-row input:focus,
+  .m-row textarea:focus,
+  .d-field input:focus,
+  .d-field select:focus,
+  .d-project-fields input:focus,
+  .t-field input:focus,
+  .t-entry-fields input:focus,
+  .sig-typed-input:focus,
+  .d-sig-typed:focus,
+  .t-sig-typed:focus {
+    outline: none;
+    border-color: rgba(110, 192, 135, 0.65);
+    background: rgba(16, 24, 19, 0.85);
+    box-shadow: 0 0 0 3px rgba(88, 156, 109, 0.22), inset 0 1px 3px rgba(0, 0, 0, 0.2);
+  }
+
+  /* Pill-shaped jelly buttons with gentle overshoot bounce */
+  .button,
+  .m-btn,
+  .d-btn,
+  .t-btn {
+    min-height: 40px;
+    border-radius: var(--radius-pill);
+    font-weight: 600;
+    transition:
+      transform 0.34s var(--ease-jelly),
+      box-shadow 0.25s ease,
+      border-color 0.2s ease,
+      background 0.2s ease;
+  }
+  .button:hover:not(:disabled),
+  .m-btn:hover:not(:disabled),
+  .d-btn:hover:not(:disabled),
+  .t-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+  .button:active:not(:disabled),
+  .m-btn:active:not(:disabled),
+  .d-btn:active:not(:disabled),
+  .t-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .button-primary,
+  .m-btn-primary,
+  .d-btn-primary,
+  .t-btn-primary {
+    border: 1px solid rgba(156, 224, 177, 0.38);
+    background: linear-gradient(145deg, #6cb884, #417d53);
+    color: #0e1511;
+    box-shadow: var(--shadow-jelly);
+  }
+  .button-primary:hover:not(:disabled),
+  .m-btn-primary:hover:not(:disabled),
+  .d-btn-primary:hover:not(:disabled),
+  .t-btn-primary:hover:not(:disabled) {
+    background: linear-gradient(145deg, #79c491, #4a8c5e);
+    color: #0b110d;
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.36),
+      0 12px 24px rgba(0, 0, 0, 0.34),
+      0 0 18px rgba(88, 156, 109, 0.32);
+  }
+
+  .button-quiet,
+  .m-btn-quiet,
+  .d-btn-quiet,
+  .t-btn-quiet {
+    border: 1px solid var(--glass-border);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+    color: var(--ink);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  /* Pill signature method tabs */
+  .sig-tab,
+  .d-sig-tab,
+  .t-sig-tab {
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--glass-border);
+    background: rgba(12, 18, 15, 0.55);
+    transition: transform 0.3s var(--ease-jelly), border-color 0.2s ease, background 0.2s ease;
+  }
+  .sig-tab.active,
+  .d-sig-tab.active,
+  .t-sig-tab.active {
+    border-color: rgba(124, 192, 145, 0.5);
+    background: linear-gradient(180deg, rgba(88, 156, 109, 0.3), rgba(88, 156, 109, 0.14));
+    color: var(--ink);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+
+  /* Status badges & stage header polish */
+  .minutes-badge,
+  .director-badge,
+  .treasurer-badge,
+  .required-tag,
+  .photo-count {
+    border-radius: var(--radius-pill);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  /* Crisp floating elevation on the A4 preview sheet wrapper (screen only) */
+  .report-page,
+  .minutes-page,
+  .director-page,
+  .treasurer-page {
+    border-radius: 4px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.28);
+  }
+
+  /* Glassmorphic mobile bottom navbar (< 1024px) */
+  @media (max-width: 1023px) {
+    .mobile-bottom-nav,
+    .minutes-mobile-nav,
+    .director-mobile-nav,
+    .treasurer-mobile-nav {
+      background: rgba(18, 25, 21, 0.84);
+      backdrop-filter: blur(22px) saturate(140%);
+      -webkit-backdrop-filter: blur(22px) saturate(140%);
+      border-top: 1px solid var(--glass-border);
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.36);
+      padding: 6px 8px;
+      gap: 6px;
+    }
+    .mobile-tab,
+    .m-tab,
+    .d-tab,
+    .t-tab {
+      min-height: 44px;
+      border-radius: 14px;
+      transition: transform 0.32s var(--ease-jelly), background 0.2s ease, color 0.2s ease;
+    }
+    .mobile-tab.active,
+    .m-tab.active,
+    .d-tab.active,
+    .t-tab.active {
+      background: linear-gradient(145deg, rgba(110, 192, 135, 0.28), rgba(65, 125, 83, 0.2));
+      border: 1px solid rgba(124, 192, 145, 0.36);
+      color: #a9e3bc;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+    .button,
+    .m-btn,
+    .d-btn,
+    .t-btn {
+      min-height: 44px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .brand-mark,
+    .minutes-brand-mark,
+    .director-brand-mark,
+    .treasurer-brand-mark,
+    .button,
+    .m-btn,
+    .d-btn,
+    .t-btn,
+    .mobile-tab,
+    .m-tab,
+    .d-tab,
+    .t-tab {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+}

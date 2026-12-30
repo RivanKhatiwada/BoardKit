@@ -13,7 +13,6 @@ const launcherCards = [
     href: `${base}event-report`,
     icon: "▤",
     badge: "Active",
-    tint: "emerald",
   },
   {
     id: "minutes",
@@ -22,7 +21,6 @@ const launcherCards = [
     href: `${base}minutes`,
     icon: "≡",
     badge: "Active",
-    tint: "sage",
   },
   {
     id: "director-report",
@@ -31,7 +29,6 @@ const launcherCards = [
     href: `${base}director-report`,
     icon: "◈",
     badge: "Active",
-    tint: "gold",
   },
   {
     id: "treasurer-reports",
@@ -40,7 +37,6 @@ const launcherCards = [
     href: `${base}treasurer-reports`,
     icon: "◷",
     badge: "Active",
-    tint: "mint",
   },
 ] as const;
 ---
@@ -75,7 +71,7 @@ const launcherCards = [
       <section class="launcher-grid" aria-label="Available modules">
         {launcherCards.map((card, index) => (
           <a
-            class:list={["launcher-card", `tint-${card.tint}`]}
+            class="launcher-card"
             href={card.href}
             style={`--stagger: ${index};`}
             data-tilt-card
@@ -333,21 +329,6 @@ const launcherCards = [
       box-shadow 0.35s ease;
     animation: card-rise 0.65s var(--ease-jelly) both;
     animation-delay: calc(var(--stagger, 0) * 80ms);
-  }
-  .launcher-card.tint-gold {
-    --tint-main: #c9a24b;
-    --tint-soft: rgba(201, 162, 75, 0.24);
-    --tint-edge: rgba(226, 191, 105, 0.42);
-  }
-  .launcher-card.tint-sage {
-    --tint-main: #6eb387;
-    --tint-soft: rgba(110, 179, 135, 0.22);
-    --tint-edge: rgba(145, 211, 168, 0.36);
-  }
-  .launcher-card.tint-mint {
-    --tint-main: #72ba9d;
-    --tint-soft: rgba(114, 186, 157, 0.22);
-    --tint-edge: rgba(154, 219, 193, 0.38);
   }
 
   .card-glow {
