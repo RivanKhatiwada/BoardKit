@@ -1,0 +1,192 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import {
+  DEFAULT_DIRECTOR_LETTERHEAD,
+  directorCommittees,
+} from "../modules/director-report/model";
+import "../styles/director-report.css";
+
+const base = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+---
+
+<BaseLayout title="Director Report · BoardKit" description="Compile committee projects in a 3-column table with signatures across all 5 committees.">
+  <div class="director-shell" data-mobile-view="edit">
+    <aside class="director-panel" aria-label="Director report controls">
+      <header class="director-panel-header">
+        <a class="director-brand" href={base} aria-label="BoardKit home">
+          <span class="director-brand-mark" aria-hidden="true">b</span>
+          <span>boardkit</span>
+        </a>
+        <div class="director-header-meta">
+          <a class="d-text-btn" href={base}>← Home</a>
+          <span class="director-status" id="director-status" role="status"><span></span>Saved locally</span>
+          <button type="button" class="d-text-btn d-clear-btn" id="director-clear">Clear</button>
+        </div>
+      </header>
+
+      <div class="director-panel-scroll">
+        <form id="director-form" novalidate>
+          <div class="d-group" data-group="edit">
+            <details class="d-card" open>
+              <summary class="d-section-title">
+                <span class="d-step">01</span>
+                <div><h2>Letterhead &amp; committee</h2><p>Locked full-page letterhead and committee variant.</p></div>
+              </summary>
+              <div class="d-letterhead-card">
+                <img id="director-lh-thumb" src={DEFAULT_DIRECTOR_LETTERHEAD} alt="Active letterhead preview" class="d-lh-thumb" draggable="false" />
+                <div class="d-lh-meta">
+                  <strong id="director-lh-name">Interact Club of Devbhumi (default)</strong>
+                  <small>Static non-editable background repeated on print.</small>
+                  <div class="d-lh-actions">
+                    <label class="d-btn d-btn-quiet d-btn-sm" for="director-lh-upload">Change letterhead</label>
+                    <button type="button" class="d-text-btn" id="director-lh-reset" hidden>Reset</button>
+                  </div>
+                </div>
+              </div>
+              <input id="director-lh-upload" type="file" class="sr-only" accept="image/png,image/jpeg,image/webp" />
+
+              <div class="d-grid" style="margin-top: 12px;">
+                <label class="d-field d-span-2">
+                  <span>Committee <b>*</b></span>
+                  <select name="committee" id="director-committee">
+                    {directorCommittees.map((c) => <option value={c.name}>{c.name}</option>)}
+                  </select>
+                </label>
+                <label class="d-field d-span-2">
+                  <span>Interact Club of <b>*</b></span>
+                  <input name="clubName" maxlength="120" value="Devbhumi" placeholder="e.g. Devbhumi" />
+                  <small class="d-error" data-error="clubName"></small>
+                </label>
+                <label class="d-field d-span-2">
+                  <span>Sponsored by Rotary Club of</span>
+                  <input name="sponsorClub" maxlength="140" value="Birtamode Mid-Town" placeholder="e.g. Birtamode Mid-Town" />
+                </label>
+                <label class="d-field d-span-2">
+                  <span>Report title</span>
+                  <input name="reportTitle" maxlength="120" value="Director Report" placeholder="e.g. Director Report" />
+                </label>
+              </div>
+            </details>
+
+            <details class="d-card" open>
+              <summary class="d-section-title">
+                <span class="d-step">02</span>
+                <div><h2>Projects table</h2><p>Add, remove, or reorder committee projects.</p></div>
+              </summary>
+              <div class="d-list-header">
+                <span class="d-list-label">Name of Project | Date | Chair <b>*</b></span>
+                <button type="button" class="d-text-btn" id="add-project-row">＋ Add row</button>
+              </div>
+              <div class="d-project-rows" id="project-rows"></div>
+              <small class="d-error" data-error="rows"></small>
+            </details>
+          </div>
+
+          <div class="d-group" data-group="sign">
+            <details class="d-card" open>
+              <summary class="d-section-title">
+                <span class="d-step">03</span>
+                <div><h2>Dual signatures</h2><p>Submitted by &amp; Approved by sign-offs.</p></div>
+              </summary>
+
+              <div class="d-sig-block">
+                <label class="d-field">
+                  <span>Submitted by (Name) <b>*</b></span>
+                  <input name="directorName" maxlength="120" placeholder="Director full name" />
+                  <small class="d-error" data-error="directorName"></small>
+                </label>
+                <label class="d-field">
+                  <span>Role / Designation <b>*</b></span>
+                  <input name="directorRole" maxlength="120" value="Public Image Director" placeholder="e.g. Public Image Director" />
+                </label>
+                <div class="d-sig-tabs" role="tablist" aria-label="Director signature method">
+                  <button type="button" class="d-sig-tab active" data-role="director" data-mode="draw">Draw</button>
+                  <button type="button" class="d-sig-tab" data-role="director" data-mode="upload">Upload PNG</button>
+                  <button type="button" class="d-sig-tab" data-role="director" data-mode="typed">Type</button>
+                </div>
+                <div class="d-sig-panel" data-sig-panel="director-draw">
+                  <canvas id="d-sig-canvas-director" class="d-sig-canvas" width="320" height="100" aria-label="Draw Director signature"></canvas>
+                  <div class="d-sig-canvas-actions"><small>Sign with mouse or finger</small><button type="button" class="d-text-btn" data-clear-sig="director">Clear</button></div>
+                </div>
+                <div class="d-sig-panel" data-sig-panel="director-upload" hidden>
+                  <input type="file" id="d-sig-upload-director" accept="image/png,image/jpeg,image/webp" class="d-sig-file" />
+                  <small class="d-hint">Transparent PNG recommended.</small>
+                </div>
+                <div class="d-sig-panel" data-sig-panel="director-typed" hidden>
+                  <input type="text" id="d-sig-typed-director" maxlength="80" placeholder="Type full signature name" class="d-sig-typed" />
+                </div>
+                <small class="d-error" data-error="directorSignature"></small>
+              </div>
+
+              <hr class="d-divider" />
+
+              <div class="d-sig-block">
+                <label class="d-field">
+                  <span>Approved by (Name) <b>*</b></span>
+                  <input name="presidentName" maxlength="120" placeholder="President full name" />
+                  <small class="d-error" data-error="presidentName"></small>
+                </label>
+                <label class="d-field">
+                  <span>Role / Designation</span>
+                  <input name="presidentRole" maxlength="120" value="President" placeholder="President" />
+                </label>
+                <div class="d-sig-tabs" role="tablist" aria-label="President signature method">
+                  <button type="button" class="d-sig-tab active" data-role="president" data-mode="draw">Draw</button>
+                  <button type="button" class="d-sig-tab" data-role="president" data-mode="upload">Upload PNG</button>
+                  <button type="button" class="d-sig-tab" data-role="president" data-mode="typed">Type</button>
+                </div>
+                <div class="d-sig-panel" data-sig-panel="president-draw">
+                  <canvas id="d-sig-canvas-president" class="d-sig-canvas" width="320" height="100" aria-label="Draw President signature"></canvas>
+                  <div class="d-sig-canvas-actions"><small>Sign with mouse or finger</small><button type="button" class="d-text-btn" data-clear-sig="president">Clear</button></div>
+                </div>
+                <div class="d-sig-panel" data-sig-panel="president-upload" hidden>
+                  <input type="file" id="d-sig-upload-president" accept="image/png,image/jpeg,image/webp" class="d-sig-file" />
+                  <small class="d-hint">Transparent PNG recommended.</small>
+                </div>
+                <div class="d-sig-panel" data-sig-panel="president-typed" hidden>
+                  <input type="text" id="d-sig-typed-president" maxlength="80" placeholder="Type full signature name" class="d-sig-typed" />
+                </div>
+                <small class="d-error" data-error="presidentSignature"></small>
+              </div>
+            </details>
+          </div>
+        </form>
+
+        <section class="d-group d-actions-card" data-group="export" aria-label="Export controls">
+          <p class="d-eyebrow">FINALIZE &amp; EXPORT</p>
+          <p class="d-validation-banner" id="director-validation-banner" role="alert" hidden></p>
+          <div class="d-action-grid">
+            <button type="button" class="d-btn d-btn-quiet" id="director-save">✓ Save draft</button>
+            <button type="button" class="d-btn d-btn-primary" id="director-export">↗ Export PDF</button>
+          </div>
+          <p class="d-footnote">Draft previews stay live anytime. Both signatures and at least one project row are required before exporting PDF. Enable background graphics when saving PDF.</p>
+        </section>
+      </div>
+    </aside>
+
+    <main class="director-stage" aria-label="Live A4 director report preview">
+      <div class="director-stage-header">
+        <div>
+          <span class="d-eyebrow">LIVE A4 PREVIEW</span>
+          <h1>Director report</h1>
+        </div>
+        <span class="director-badge" id="director-finalize-badge">Draft</span>
+      </div>
+      <div class="director-sheet-wrap" id="director-sheet-wrap">
+        <article class="director-page" id="director-preview" aria-label="A4 director report document"></article>
+      </div>
+    </main>
+
+    <nav class="director-mobile-nav" aria-label="Workspace sections">
+      <button type="button" class="d-tab active" data-tab="edit" aria-pressed="true"><span aria-hidden="true">✎</span><small>Edit</small></button>
+      <button type="button" class="d-tab" data-tab="sign" aria-pressed="false"><span aria-hidden="true">✒</span><small>Sign</small></button>
+      <button type="button" class="d-tab" data-tab="preview" aria-pressed="false"><span aria-hidden="true">▤</span><small>Preview</small></button>
+      <button type="button" class="d-tab" data-tab="export" aria-pressed="false"><span aria-hidden="true">↗</span><small>Export</small></button>
+    </nav>
+  </div>
+  <script>
+    import "../modules/director-report/client";
+  </script>
+</BaseLayout>

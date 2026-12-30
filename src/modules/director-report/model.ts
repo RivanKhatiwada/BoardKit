@@ -9,7 +9,7 @@ export const directorCommittees = [
   { name: "Club Service", defaultRole: "Club Service Director" },
   { name: "Community Service", defaultRole: "Community Service Director" },
   { name: "International Service", defaultRole: "International Service Director" },
-  { name: "Vocational / Professional Service", defaultRole: "Vocational / Professional Service Director" },
+  { name: "Professional Service", defaultRole: "Professional Service Director" },
 ] as const;
 
 export type DirectorCommittee = (typeof directorCommittees)[number]["name"];
@@ -51,7 +51,7 @@ export const emptySignature = (): SignatureData => ({
 export const emptyDirectorReport = (): DirectorReport => ({
   customLetterhead: "",
   clubName: "Devbhumi",
-  sponsorClub: "Birtamod Mid-Town",
+  sponsorClub: "Birtamode Mid-Town",
   committee: "Public Image",
   reportTitle: "Director Report",
   rows: [{ name: "", date: "", chair: "" }],
