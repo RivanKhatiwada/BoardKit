@@ -1,17 +1,194 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import "../styles/event-report.css";
+import "../styles/treasurer-reports.css";
+
 const base = import.meta.env.BASE_URL.endsWith("/")
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
 ---
 
-<BaseLayout title="Treasurer reports · BoardKit">
-  <main class="module-placeholder">
-    <a href={base} class="brand"><span class="brand-mark" aria-hidden="true">b</span><span>boardkit</span></a>
-    <p class="eyebrow">MODULE <span>·</span> COMING SOON</p>
-    <h1>Treasurer reports</h1>
-    <p class="placeholder-copy">This module is disabled in BoardKit v1 while we focus on Event Reports. Your module configuration is preserved for a future release.</p>
-    <a href={base} class="button button-primary">Back to event reports</a>
-  </main>
+<BaseLayout title="Treasurer Report · BoardKit" description="Draft, calculate, sign, and export monthly A4 club treasurer reports.">
+  <div class="treasurer-shell" data-mobile-view="edit">
+    <aside class="treasurer-panel" aria-label="Treasurer report controls">
+      <header class="treasurer-panel-header">
+        <a class="treasurer-brand" href={base} aria-label="BoardKit home">
+          <span class="treasurer-brand-mark" aria-hidden="true">b</span>
+          <span>boardkit</span>
+        </a>
+        <div class="treasurer-header-meta">
+          <a class="t-text-btn" href={base}>← Home</a>
+          <span class="treasurer-status" id="treasurer-status" role="status"><span></span>Saved locally</span>
+          <button type="button" class="t-text-btn t-clear-btn" id="treasurer-clear">Clear</button>
+        </div>
+      </header>
+
+      <div class="treasurer-panel-scroll">
+        <form id="treasurer-form" novalidate>
+          <div class="t-group" data-group="edit">
+            <details class="t-card" open>
+              <summary class="t-section-title">
+                <span class="t-step">01</span>
+                <div><h2>Header &amp; opening</h2><p>Club identity, report month, and beginning balance.</p></div>
+              </summary>
+              <div class="t-grid">
+                <label class="t-field t-span-2">
+                  <span>Interact Club of <b>*</b></span>
+                  <input name="clubName" maxlength="120" value="Devbhumi" placeholder="e.g. Devbhumi" />
+                  <small class="t-error" data-error="clubName"></small>
+                </label>
+                <label class="t-field t-span-2">
+                  <span>Sponsored by: Rotary Club of</span>
+                  <input name="sponsorClub" maxlength="140" value="Birtamode Mid-Town" placeholder="e.g. Birtamode Mid-Town" />
+                </label>
+                <label class="t-field t-span-2">
+                  <span>Report month <small>(optional label)</small></span>
+                  <input name="reportMonth" maxlength="60" placeholder="e.g. December 2026" />
+                </label>
+                <label class="t-field">
+                  <span>Opening date</span>
+                  <input name="beginningBalanceDate" type="date" />
+                  <small class="t-hint">Last day of prev. month</small>
+                </label>
+                <label class="t-field">
+                  <span>Beginning Balance <b>*</b></span>
+                  <input name="beginningBalanceAmount" type="number" step="any" placeholder="e.g. 5000" />
+                  <small class="t-error" data-error="beginningBalanceAmount"></small>
+                </label>
+              </div>
+            </details>
+
+            <details class="t-card" open>
+              <summary class="t-section-title">
+                <span class="t-step">02</span>
+                <div><h2>Income</h2><p>Dynamic income entries (auto-totaled).</p></div>
+              </summary>
+              <div class="t-list-header">
+                <span class="t-list-label">Income entries</span>
+                <button type="button" class="t-text-btn" id="add-income-row">＋ Add income</button>
+              </div>
+              <div class="t-entry-rows" id="income-rows"></div>
+              <div class="t-subtotal">
+                <span>Total Income</span>
+                <strong id="income-total-display">0 /-</strong>
+              </div>
+            </details>
+
+            <details class="t-card" open>
+              <summary class="t-section-title">
+                <span class="t-step">03</span>
+                <div><h2>Expenses</h2><p>Dynamic expense entries (auto-totaled).</p></div>
+              </summary>
+              <div class="t-list-header">
+                <span class="t-list-label">Expense entries</span>
+                <button type="button" class="t-text-btn" id="add-expense-row">＋ Add expense</button>
+              </div>
+              <div class="t-entry-rows" id="expense-rows"></div>
+              <div class="t-subtotal">
+                <span>Total Expenses</span>
+                <strong id="expense-total-display">0 /-</strong>
+              </div>
+              <div class="t-subtotal t-closing">
+                <span>Closing Balance</span>
+                <strong id="closing-balance-display">0 /-</strong>
+              </div>
+            </details>
+          </div>
+
+          <div class="t-group" data-group="sign">
+            <details class="t-card" open>
+              <summary class="t-section-title">
+                <span class="t-step">04</span>
+                <div><h2>Dual signatures</h2><p>Submitted by Treasurer &amp; approved by President.</p></div>
+              </summary>
+
+              <div class="t-sig-block">
+                <label class="t-field">
+                  <span>Treasurer Report submitted by <b>*</b></span>
+                  <input name="treasurerName" maxlength="120" placeholder="Treasurer full name" />
+                  <small class="t-error" data-error="treasurerName"></small>
+                </label>
+                <div class="t-sig-tabs" role="tablist" aria-label="Treasurer signature method">
+                  <button type="button" class="t-sig-tab active" data-role="treasurer" data-mode="draw">Draw</button>
+                  <button type="button" class="t-sig-tab" data-role="treasurer" data-mode="upload">Upload PNG</button>
+                  <button type="button" class="t-sig-tab" data-role="treasurer" data-mode="typed">Type</button>
+                </div>
+                <div class="t-sig-panel" data-sig-panel="treasurer-draw">
+                  <canvas id="t-sig-canvas-treasurer" class="t-sig-canvas" width="320" height="100" aria-label="Draw Treasurer signature"></canvas>
+                  <div class="t-sig-canvas-actions"><small>Sign with mouse or finger</small><button type="button" class="t-text-btn" data-clear-sig="treasurer">Clear</button></div>
+                </div>
+                <div class="t-sig-panel" data-sig-panel="treasurer-upload" hidden>
+                  <input type="file" id="t-sig-upload-treasurer" accept="image/png,image/jpeg,image/webp" class="t-sig-file" />
+                  <small class="t-hint">Transparent PNG recommended.</small>
+                </div>
+                <div class="t-sig-panel" data-sig-panel="treasurer-typed" hidden>
+                  <input type="text" id="t-sig-typed-treasurer" maxlength="80" placeholder="Type full signature name" class="t-sig-typed" />
+                </div>
+                <small class="t-error" data-error="treasurerSignature"></small>
+              </div>
+
+              <hr class="t-divider" />
+
+              <div class="t-sig-block">
+                <label class="t-field">
+                  <span>Treasurer Report approved by <b>*</b></span>
+                  <input name="approverName" maxlength="120" placeholder="President full name" />
+                  <small class="t-error" data-error="approverName"></small>
+                </label>
+                <div class="t-sig-tabs" role="tablist" aria-label="Approver signature method">
+                  <button type="button" class="t-sig-tab active" data-role="approver" data-mode="draw">Draw</button>
+                  <button type="button" class="t-sig-tab" data-role="approver" data-mode="upload">Upload PNG</button>
+                  <button type="button" class="t-sig-tab" data-role="approver" data-mode="typed">Type</button>
+                </div>
+                <div class="t-sig-panel" data-sig-panel="approver-draw">
+                  <canvas id="t-sig-canvas-approver" class="t-sig-canvas" width="320" height="100" aria-label="Draw President signature"></canvas>
+                  <div class="t-sig-canvas-actions"><small>Sign with mouse or finger</small><button type="button" class="t-text-btn" data-clear-sig="approver">Clear</button></div>
+                </div>
+                <div class="t-sig-panel" data-sig-panel="approver-upload" hidden>
+                  <input type="file" id="t-sig-upload-approver" accept="image/png,image/jpeg,image/webp" class="t-sig-file" />
+                  <small class="t-hint">Transparent PNG recommended.</small>
+                </div>
+                <div class="t-sig-panel" data-sig-panel="approver-typed" hidden>
+                  <input type="text" id="t-sig-typed-approver" maxlength="80" placeholder="Type full signature name" class="t-sig-typed" />
+                </div>
+                <small class="t-error" data-error="approverSignature"></small>
+              </div>
+            </details>
+          </div>
+        </form>
+
+        <section class="t-group t-actions-card" data-group="export" aria-label="Export controls">
+          <p class="t-eyebrow">FINALIZE &amp; EXPORT</p>
+          <p class="t-validation-banner" id="treasurer-validation-banner" role="alert" hidden></p>
+          <div class="t-action-grid">
+            <button type="button" class="t-btn t-btn-quiet" id="treasurer-save">✓ Save draft</button>
+            <button type="button" class="t-btn t-btn-primary" id="treasurer-export">↗ Export PDF</button>
+          </div>
+          <p class="t-footnote">Draft previews stay live anytime. Both Treasurer and President signatures are required before exporting PDF.</p>
+        </section>
+      </div>
+    </aside>
+
+    <main class="treasurer-stage" aria-label="Live A4 treasurer report preview">
+      <div class="treasurer-stage-header">
+        <div>
+          <span class="t-eyebrow">LIVE A4 PREVIEW</span>
+          <h1>Treasurer report</h1>
+        </div>
+        <span class="treasurer-badge" id="treasurer-finalize-badge">Draft</span>
+      </div>
+      <div class="treasurer-sheet-wrap" id="treasurer-sheet-wrap">
+        <article class="treasurer-page" id="treasurer-preview" aria-label="A4 monthly treasurer report document"></article>
+      </div>
+    </main>
+
+    <nav class="treasurer-mobile-nav" aria-label="Workspace sections">
+      <button type="button" class="t-tab active" data-tab="edit" aria-pressed="true"><span aria-hidden="true">✎</span><small>Edit</small></button>
+      <button type="button" class="t-tab" data-tab="sign" aria-pressed="false"><span aria-hidden="true">✒</span><small>Sign</small></button>
+      <button type="button" class="t-tab" data-tab="preview" aria-pressed="false"><span aria-hidden="true">▤</span><small>Preview</small></button>
+      <button type="button" class="t-tab" data-tab="export" aria-pressed="false"><span aria-hidden="true">↗</span><small>Export</small></button>
+    </nav>
+  </div>
+  <script>
+    import "../modules/treasurer-reports/client";
+  </script>
 </BaseLayout>

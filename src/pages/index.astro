@@ -12,8 +12,8 @@ const launcherCards = [
     description: "Draft, edit inline on A4 letterhead, attach photos, and export print-ready PDF reports.",
     href: `${base}event-report`,
     icon: "▤",
-    active: true,
     badge: "Active",
+    tint: "emerald",
   },
   {
     id: "minutes",
@@ -21,8 +21,8 @@ const launcherCards = [
     description: "Capture agendas, attendance, discussions, dual signatures, and print-ready PDF records.",
     href: `${base}minutes`,
     icon: "≡",
-    active: true,
     badge: "Active",
+    tint: "sage",
   },
   {
     id: "director-report",
@@ -30,240 +30,501 @@ const launcherCards = [
     description: "Compile committee projects in a 3-column table with signatures across all 5 committees.",
     href: `${base}director-report`,
     icon: "◈",
-    active: true,
     badge: "Active",
+    tint: "gold",
   },
   {
     id: "treasurer-reports",
     title: "Treasurer Report",
-    description: "Summarize income, expenses, and balances for board review.",
-    href: null,
+    description: "Track beginning balance, income, expenses, auto-totals, and dual-signed monthly PDF reports.",
+    href: `${base}treasurer-reports`,
     icon: "◷",
-    active: false,
-    badge: "v1.1",
+    badge: "Active",
+    tint: "mint",
   },
 ] as const;
 ---
 
 <BaseLayout title="BoardKit — Club board toolkit">
   <div class="launcher-shell">
+    <!-- Ambient morphing blobs (pure CSS) -->
+    <div class="blob-layer" aria-hidden="true">
+      <div class="blob blob-one"></div>
+      <div class="blob blob-two"></div>
+      <div class="blob blob-three"></div>
+    </div>
+
     <header class="launcher-header">
       <a class="launcher-brand" href={base} aria-label="BoardKit home">
         <span class="launcher-brand-mark" aria-hidden="true">b</span>
         <span>boardkit</span>
       </a>
-      <span class="launcher-pill">Local-first</span>
+      <span class="launcher-pill">
+        <span class="pill-dot" aria-hidden="true"></span>
+        Local-first
+      </span>
     </header>
 
     <main class="launcher-main">
       <div class="launcher-intro">
         <p class="launcher-eyebrow">BOARD TOOLKIT <span>·</span> WORKSPACE</p>
         <h1>Choose a report module.</h1>
-        <p class="launcher-copy">Everything runs locally in your browser. Launch Project Report now — additional board modules arrive in v1.1.</p>
+        <p class="launcher-copy">Everything runs locally in your browser. All four board report modules are ready to draft, sign, and export to A4 PDF.</p>
       </div>
 
       <section class="launcher-grid" aria-label="Available modules">
-        {launcherCards.map((card) => (
-          card.active && card.href ? (
-            <a class="launcher-card is-active" href={card.href}>
+        {launcherCards.map((card, index) => (
+          <a
+            class:list={["launcher-card", `tint-${card.tint}`]}
+            href={card.href}
+            style={`--stagger: ${index};`}
+            data-tilt-card
+          >
+            <div class="card-glow" aria-hidden="true"></div>
+            <div class="card-body">
               <div class="card-top">
                 <span class="card-icon" aria-hidden="true">{card.icon}</span>
-                <span class="card-badge badge-active">{card.badge}</span>
+                <span class="card-badge">{card.badge}</span>
               </div>
               <h2>{card.title}</h2>
               <p>{card.description}</p>
-              <span class="card-action">Open workspace <span aria-hidden="true">→</span></span>
-            </a>
-          ) : (
-            <article class="launcher-card is-gated" aria-disabled="true">
-              <div class="card-top">
-                <span class="card-icon" aria-hidden="true">{card.icon}</span>
-                <span class="card-badge badge-soon">{card.badge}</span>
-              </div>
-              <h2>{card.title}</h2>
-              <p>{card.description}</p>
-              <span class="card-action">Coming in {card.badge}</span>
-            </article>
-          )
+              <span class="card-action">
+                Open workspace
+                <span class="card-arrow" aria-hidden="true">→</span>
+              </span>
+            </div>
+          </a>
         ))}
       </section>
     </main>
   </div>
 </BaseLayout>
 
+<script>
+  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finePointer = window.matchMedia("(pointer: fine)").matches;
+
+  if (!prefersReduced && finePointer) {
+    document.querySelectorAll<HTMLElement>("[data-tilt-card]").forEach((card) => {
+      card.addEventListener("pointermove", (event) => {
+        const rect = card.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width;
+        const y = (event.clientY - rect.top) / rect.height;
+        const rotateY = (x - 0.5) * 9;
+        const rotateX = (0.5 - y) * 8;
+        card.style.setProperty("--rx", `${rotateX.toFixed(2)}deg`);
+        card.style.setProperty("--ry", `${rotateY.toFixed(2)}deg`);
+        card.style.setProperty("--gx", `${(x * 100).toFixed(1)}%`);
+        card.style.setProperty("--gy", `${(y * 100).toFixed(1)}%`);
+      });
+      card.addEventListener("pointerleave", () => {
+        card.style.removeProperty("--rx");
+        card.style.removeProperty("--ry");
+        card.style.removeProperty("--gx");
+        card.style.removeProperty("--gy");
+      });
+    });
+  }
+</script>
+
 <style>
   .launcher-shell {
+    position: relative;
     min-height: 100vh;
-    background: #121915;
-    color: #e6ede8;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(88, 156, 109, 0.22), transparent 60%),
+      radial-gradient(900px 520px at 90% 10%, rgba(201, 162, 75, 0.16), transparent 60%),
+      var(--canvas);
+    color: var(--ink);
   }
+
+  /* Organic morphing blob layer */
+  .blob-layer {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .blob {
+    position: absolute;
+    filter: blur(52px);
+    opacity: 0.42;
+    animation: blob-morph 18s ease-in-out infinite alternate;
+  }
+  .blob-one {
+    width: clamp(220px, 38vw, 460px);
+    height: clamp(220px, 38vw, 460px);
+    top: -10%;
+    left: -8%;
+    background: radial-gradient(circle at 35% 35%, #6ec087, #275338 75%);
+    border-radius: 58% 42% 65% 35% / 44% 58% 42% 56%;
+  }
+  .blob-two {
+    width: clamp(200px, 32vw, 390px);
+    height: clamp(200px, 32vw, 390px);
+    top: 28%;
+    right: -10%;
+    background: radial-gradient(circle at 40% 35%, #e2bf69, #7a5c1d 78%);
+    border-radius: 42% 58% 36% 64% / 56% 38% 62% 44%;
+    animation-duration: 22s;
+    animation-delay: -5s;
+  }
+  .blob-three {
+    width: clamp(190px, 30vw, 360px);
+    height: clamp(190px, 30vw, 360px);
+    bottom: -12%;
+    left: 28%;
+    background: radial-gradient(circle at 50% 40%, #589c6d, #1b3626 80%);
+    border-radius: 63% 37% 47% 53% / 39% 61% 39% 61%;
+    animation-duration: 25s;
+    animation-delay: -9s;
+  }
+
+  /* Glassmorphic sticky header */
   .launcher-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 24px;
-    border-bottom: 1px solid #2a3b31;
-    background: #18221c;
+    min-height: 64px;
+    padding: 0 var(--space-3);
+    border-bottom: 1px solid var(--glass-border);
+    background: rgba(18, 25, 21, 0.72);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
   }
   .launcher-brand {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    color: #e6ede8;
-    font: 800 20px/1 "Manrope", sans-serif;
-    letter-spacing: -0.9px;
+    gap: 11px;
+    min-height: 44px;
+    padding: 4px 2px;
+    color: var(--ink);
+    font: 800 clamp(1.1rem, 2.2vw, 1.32rem)/1 "Manrope", sans-serif;
+    letter-spacing: -0.045em;
     text-decoration: none;
   }
   .launcher-brand-mark {
     display: grid;
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     place-items: center;
-    border-radius: 9px 9px 9px 3px;
-    background: #589c6d;
-    color: #121915;
+    border-radius: 42% 58% 48% 52% / 50% 44% 56% 50%;
+    background: linear-gradient(145deg, #74bf8b, #3d754f);
+    color: #0f1612;
     font: 800 21px/1 "Manrope", sans-serif;
     letter-spacing: -2px;
+    box-shadow: var(--shadow-jelly);
+    transition: transform 0.45s var(--ease-jelly), border-radius 0.45s var(--ease-jelly);
   }
+  .launcher-brand:hover .launcher-brand-mark {
+    transform: rotate(-8deg) scale(1.08);
+    border-radius: 52% 48% 42% 58% / 44% 56% 44% 56%;
+  }
+
   .launcher-pill {
-    padding: 5px 10px;
-    border: 1px solid #2a3b31;
-    border-radius: 999px;
-    background: #121915;
-    color: #95a69b;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 0 13px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-pill);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--muted);
     font-size: 11px;
     font-weight: 600;
+    box-shadow: inset 0 1px 0 var(--glass-highlight);
   }
+  .pill-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #9ce0b1, #4a9361);
+    box-shadow: 0 0 10px rgba(110, 192, 135, 0.7);
+    animation: pulse-dot 2.8s ease-in-out infinite;
+  }
+
+  /* Main content (mobile-first) */
   .launcher-main {
+    position: relative;
+    z-index: 1;
     width: 100%;
-    max-width: 920px;
+    max-width: 980px;
     margin: 0 auto;
-    padding: 52px 24px 72px;
+    padding: var(--space-4) var(--space-3) calc(var(--space-4) + 1rem);
   }
   .launcher-intro {
-    margin-bottom: 34px;
+    margin-bottom: var(--space-3);
   }
   .launcher-eyebrow {
     margin: 0 0 10px;
-    color: #c9a24b;
-    font-size: 10px;
+    color: var(--gold);
+    font-size: clamp(0.62rem, 1.1vw, 0.7rem);
     font-weight: 700;
-    letter-spacing: 1.6px;
+    letter-spacing: 0.16em;
   }
   .launcher-eyebrow span {
-    padding: 0 4px;
-    color: #589c6d;
+    padding: 0 5px;
+    color: var(--green);
   }
   .launcher-intro h1 {
-    margin: 0 0 10px;
-    font: 700 clamp(28px, 4vw, 38px)/1.12 "Manrope", sans-serif;
-    letter-spacing: -1px;
-    color: #e6ede8;
+    margin: 0 0 12px;
+    font: 800 clamp(1.9rem, 4.8vw, 3rem)/1.08 "Manrope", sans-serif;
+    letter-spacing: -0.04em;
+    color: var(--ink);
   }
   .launcher-copy {
-    max-width: 560px;
+    max-width: 580px;
     margin: 0;
-    color: #95a69b;
-    font-size: 14px;
-    line-height: 1.6;
+    color: var(--muted);
+    font-size: clamp(0.9rem, 1.6vw, 1.02rem);
+    line-height: 1.62;
   }
+
+  /* Mobile-first grid with 3D perspective stage */
   .launcher-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: 1fr;
+    gap: clamp(1rem, 2.2vw, 1.35rem);
+    perspective: 1100px;
   }
+
+  /* Soft 3D Glass + Jelly Card */
   .launcher-card {
+    --rx: 0deg;
+    --ry: 0deg;
+    --gx: 50%;
+    --gy: 35%;
+    --tint-main: #589c6d;
+    --tint-soft: rgba(88, 156, 109, 0.24);
+    --tint-edge: rgba(124, 192, 145, 0.36);
+
+    position: relative;
+    container-type: inline-size;
+    display: flex;
+    min-height: 186px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    background:
+      linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(24, 34, 28, 0.56) 45%, rgba(18, 25, 21, 0.72) 100%);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    color: var(--ink);
+    text-decoration: none;
+    overflow: hidden;
+    transform-style: preserve-3d;
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateZ(0);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.2),
+      inset 0 -8px 18px rgba(0, 0, 0, 0.22),
+      var(--shadow-soft);
+    transition:
+      transform 0.42s var(--ease-jelly),
+      border-color 0.24s ease,
+      box-shadow 0.35s ease;
+    animation: card-rise 0.65s var(--ease-jelly) both;
+    animation-delay: calc(var(--stagger, 0) * 80ms);
+  }
+  .launcher-card.tint-gold {
+    --tint-main: #c9a24b;
+    --tint-soft: rgba(201, 162, 75, 0.24);
+    --tint-edge: rgba(226, 191, 105, 0.42);
+  }
+  .launcher-card.tint-sage {
+    --tint-main: #6eb387;
+    --tint-soft: rgba(110, 179, 135, 0.22);
+    --tint-edge: rgba(145, 211, 168, 0.36);
+  }
+  .launcher-card.tint-mint {
+    --tint-main: #72ba9d;
+    --tint-soft: rgba(114, 186, 157, 0.22);
+    --tint-edge: rgba(154, 219, 193, 0.38);
+  }
+
+  .card-glow {
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    background: radial-gradient(360px circle at var(--gx) var(--gy), var(--tint-soft), transparent 62%);
+    opacity: 0.55;
+    transition: opacity 0.28s ease;
+  }
+
+  .card-body {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
-    min-height: 196px;
-    padding: 22px;
-    border: 1px solid #2a3b31;
-    border-radius: 12px;
-    background: #18221c;
-    color: #e6ede8;
-    text-decoration: none;
-    transition: border-color 0.16s, transform 0.16s, background 0.16s;
+    width: 100%;
+    padding: clamp(1.25rem, 2.4vw, 1.6rem);
+    transform: translateZ(18px);
   }
-  .launcher-card.is-active {
-    border-color: #3d5a46;
+
+  .launcher-card:hover,
+  .launcher-card:focus-visible {
+    border-color: var(--tint-edge);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.32),
+      inset 0 -8px 20px rgba(0, 0, 0, 0.2),
+      0 26px 50px rgba(0, 0, 0, 0.46),
+      0 0 28px var(--tint-soft);
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-6px) translateZ(12px);
   }
-  .launcher-card.is-active:hover {
-    border-color: #c9a24b;
-    transform: translateY(-2px);
-    background: #1d2a22;
+  .launcher-card:hover .card-glow {
+    opacity: 0.95;
   }
-  .launcher-card.is-gated {
-    opacity: 0.72;
-    cursor: default;
+  .launcher-card:active {
+    transform: perspective(900px) scale(0.985) translateY(-1px);
   }
+
   .card-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
     margin-bottom: 18px;
   }
+
+  /* Jelly / gummy icon bubble */
   .card-icon {
     display: grid;
-    width: 38px;
-    height: 38px;
+    width: 48px;
+    height: 48px;
     place-items: center;
-    border: 1px solid #2a3b31;
-    border-radius: 9px;
-    background: #121915;
-    color: #95a69b;
-    font-size: 18px;
-  }
-  .is-active .card-icon {
-    border-color: #3d6b4c;
-    background: #1e3126;
-    color: #589c6d;
-  }
-  .card-badge {
-    padding: 4px 8px;
-    border-radius: 999px;
-    font-size: 10px;
+    border-radius: 46% 54% 40% 60% / 55% 42% 58% 45%;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--tint-main) 82%, #ffffff), color-mix(in srgb, var(--tint-main) 45%, #0e1612));
+    color: #0e1511;
+    font-size: 20px;
     font-weight: 700;
-    letter-spacing: 0.3px;
+    box-shadow: var(--shadow-jelly);
+    transition: transform 0.5s var(--ease-jelly), border-radius 0.5s var(--ease-jelly);
   }
-  .badge-active {
-    border: 1px solid #3d6b4c;
-    background: #1e3126;
-    color: #7cc091;
+  .launcher-card:hover .card-icon {
+    transform: scale(1.12) rotate(-6deg);
+    border-radius: 56% 44% 58% 42% / 44% 58% 42% 56%;
   }
-  .badge-soon {
-    border: 1px solid #6b5829;
-    background: #231f14;
-    color: #c9a24b;
+
+  .card-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 0 11px;
+    border: 1px solid var(--tint-edge);
+    border-radius: var(--radius-pill);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), var(--tint-soft));
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
   }
+
   .launcher-card h2 {
     margin: 0 0 8px;
-    font: 700 18px/1.25 "Manrope", sans-serif;
-    letter-spacing: -0.3px;
+    font: 700 clamp(1.12rem, 2.2vw, 1.32rem)/1.22 "Manrope", sans-serif;
+    letter-spacing: -0.02em;
   }
   .launcher-card p {
-    margin: 0 0 20px;
-    color: #95a69b;
-    font-size: 13px;
-    line-height: 1.55;
+    margin: 0 0 22px;
+    color: var(--muted);
+    font-size: clamp(0.84rem, 1.4vw, 0.92rem);
+    line-height: 1.56;
   }
   .card-action {
     margin-top: auto;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12px;
+    gap: 8px;
+    min-height: 44px;
+    align-self: flex-start;
+    padding: 0 16px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--glass-border);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+    color: var(--ink);
+    font-size: 13px;
     font-weight: 600;
-    color: #95a69b;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transition: background 0.24s ease, border-color 0.24s ease, transform 0.35s var(--ease-jelly);
   }
-  .is-active .card-action {
-    color: #589c6d;
+  .launcher-card:hover .card-action {
+    border-color: var(--tint-edge);
+    background: linear-gradient(180deg, var(--tint-soft), rgba(255, 255, 255, 0.04));
+    transform: translateX(3px);
   }
-  @media (max-width: 640px) {
-    .launcher-header { padding: 14px 16px; }
-    .launcher-main { padding: 32px 16px 48px; }
-    .launcher-grid { grid-template-columns: 1fr; gap: 12px; }
-    .launcher-card { min-height: 164px; padding: 18px; }
+  .card-arrow {
+    transition: transform 0.35s var(--ease-jelly);
+  }
+  .launcher-card:hover .card-arrow {
+    transform: translateX(4px);
+  }
+
+  /* Container query refinement for narrower/wider cards */
+  @container (max-width: 310px) {
+    .card-body { padding: 1.1rem; }
+    .card-icon { width: 44px; height: 44px; font-size: 18px; }
+  }
+
+  /* Mobile-first upward breakpoints (768px & 1440px friendly) */
+  @media (min-width: 700px) {
+    .launcher-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .launcher-card {
+      min-height: 224px;
+    }
+  }
+  @media (min-width: 1200px) {
+    .launcher-main {
+      max-width: 1040px;
+    }
+  }
+
+  @keyframes blob-morph {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+      border-radius: 58% 42% 65% 35% / 44% 58% 42% 56%;
+    }
+    50% {
+      transform: translate3d(26px, -20px, 0) scale(1.06);
+      border-radius: 41% 59% 38% 62% / 57% 39% 61% 43%;
+    }
+    100% {
+      transform: translate3d(-18px, 24px, 0) scale(0.96);
+      border-radius: 52% 48% 54% 46% / 49% 61% 39% 51%;
+    }
+  }
+  @keyframes pulse-dot {
+    0%, 100% { transform: scale(1); opacity: 0.9; }
+    50% { transform: scale(1.22); opacity: 1; }
+  }
+  @keyframes card-rise {
+    from {
+      opacity: 0;
+      transform: perspective(900px) translateY(20px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: perspective(900px) translateY(0) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blob, .pill-dot, .launcher-card {
+      animation: none !important;
+    }
+    .launcher-card, .card-icon, .card-action, .card-arrow, .launcher-brand-mark {
+      transition: none !important;
+      transform: none !important;
+    }
   }
 </style>
