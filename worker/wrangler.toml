@@ -7,7 +7,7 @@ binding = "AI"
 
 [vars]
 # Replace with the exact allowed site origins; comma-separated.
-ALLOWED_ORIGINS = "http://localhost:4321"
+ALLOWED_ORIGINS = "http://localhost:4321,https://rivankhatiwada.github.io"
 
 # Create a KV namespace and replace the example ID before deploying.
 [[kv_namespaces]]

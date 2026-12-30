@@ -1039,11 +1039,8 @@ if (form) {
 
   byId("polish-report").addEventListener("click", async () => {
     const message = byId<HTMLElement>("ai-status");
-    const endpoint = import.meta.env.PUBLIC_AI_PROXY_URL?.trim().replace(/\/+$/, "");
-    if (!endpoint) {
-      message.textContent = "AI polishing is not connected. Set PUBLIC_AI_PROXY_URL and rebuild the app.";
-      return;
-    }
+    const DEFAULT_AI_PROXY_URL = "https://boardkit-ai.rivankhatiwada.workers.dev";
+    const endpoint = (import.meta.env.PUBLIC_AI_PROXY_URL?.trim() || DEFAULT_AI_PROXY_URL).replace(/\/+$/, "");
     draft = readForm();
     if (!draft.eventTitle || !draft.date || !draft.location) {
       message.textContent = "Fill in event title, date, and location before polishing.";
