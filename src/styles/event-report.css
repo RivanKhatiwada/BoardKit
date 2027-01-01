@@ -176,10 +176,6 @@ summary.section-title::after {
 .button-quiet:hover:not(:disabled) { border-color: #bac9be; }
 .button-primary { background: var(--green); color: #fff; }
 .button-primary:hover:not(:disabled) { background: var(--green-dark); }
-.button-ai { border-color: #d6e5d9; background: var(--paper); color: var(--green); }
-.button-ai:hover:not(:disabled) { background: var(--mint); }
-.button-ai:disabled { cursor: wait; opacity: 0.6; }
-.button-ai span { color: #bd864a; font-size: 13px; }
 .button-compact { min-height: 29px; padding: 0 9px; font-size: 10px; cursor: pointer; }
 
 .form-grid {

@@ -1,3 +1,8 @@
+interface AIResult {
+  response?: unknown;
+  choices?: Array<{ message?: { content?: unknown } }>;
+}
+
 interface AI {
   run(
     model: string,
@@ -6,7 +11,7 @@ interface AI {
       max_tokens?: number;
       temperature?: number;
     },
-  ): Promise<{ response?: string }>;
+  ): Promise<AIResult>;
 }
 
 interface KVNamespace {
@@ -20,21 +25,36 @@ interface Env {
   ALLOWED_ORIGINS?: string;
 }
 
-interface ReportDraft {
+interface ReportInput {
   eventTitle: string;
   projectNumber?: string;
   date: string;
   time?: string;
   venue: string;
+  state?: string;
   collaboratedWith?: string;
   committee?: string;
   sponsors?: string;
   areaOfFocus?: string;
-  participationMode: "Hosted" | "Participated";
+  theme?: string;
+  whatHow: string;
+  outcome?: string;
   guests?: Array<{ name: string; designation?: string; club?: string }>;
-  summary: string;
-  highlights: string;
   feedback?: string;
+}
+
+interface ProjectSections {
+  objectives: string;
+  methodology: string;
+  implementation: string;
+  challenges: string;
+  outcomes: string;
+}
+
+interface GeneratedReport {
+  introduction: string[];
+  summary: string;
+  projectSections: ProjectSections;
 }
 
 const WINDOW_SECONDS = 900;
@@ -62,13 +82,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function validDraft(value: unknown): value is ReportDraft {
+function validInput(value: unknown): value is ReportInput {
   if (!isRecord(value)) return false;
-  const required = ["eventTitle", "date", "venue", "summary", "highlights"];
+  const required = ["eventTitle", "date", "venue", "whatHow"];
   if (required.some((key) => typeof value[key] !== "string" || !(value[key] as string).trim())) {
-    return false;
-  }
-  if (value.participationMode !== "Hosted" && value.participationMode !== "Participated") {
     return false;
   }
   if (typeof value.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value.date)) return false;
@@ -86,20 +103,24 @@ function validDraft(value: unknown): value is ReportDraft {
     "Environment",
     "None",
   ];
+  const validStates = ["Organized", "Co-hosted", "Collaborated"];
   if (value.committee !== undefined && value.committee !== "" && !committees.includes(String(value.committee))) return false;
   if (value.areaOfFocus !== undefined && value.areaOfFocus !== "" && !focusAreas.includes(String(value.areaOfFocus))) return false;
+  if (value.state !== undefined && value.state !== "" && !validStates.includes(String(value.state))) return false;
   const lengths: Record<string, number> = {
     eventTitle: 200,
     projectNumber: 80,
     date: 30,
     time: 100,
     venue: 240,
+    state: 40,
     collaboratedWith: 400,
     committee: 100,
     sponsors: 400,
     areaOfFocus: 160,
-    summary: 8_000,
-    highlights: 5_000,
+    theme: 200,
+    whatHow: 4_000,
+    outcome: 2_000,
     feedback: 2_000,
   };
   for (const [key, max] of Object.entries(lengths)) {
@@ -129,6 +150,54 @@ async function rateLimited(request: Request, env: Env): Promise<boolean> {
   return false;
 }
 
+function parseGeneratedResponse(raw: unknown): GeneratedReport | null {
+  let candidate: unknown = raw;
+  if (typeof candidate === "string") {
+    const cleaned = candidate.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    try {
+      candidate = JSON.parse(cleaned);
+    } catch {
+      const start = cleaned.indexOf("{");
+      const end = cleaned.lastIndexOf("}");
+      if (start === -1 || end <= start) return null;
+      try {
+        candidate = JSON.parse(cleaned.slice(start, end + 1));
+      } catch {
+        return null;
+      }
+    }
+  }
+  if (!isRecord(candidate)) return null;
+
+  if (
+    !Array.isArray(candidate.introduction)
+    || candidate.introduction.length < 5
+    || candidate.introduction.length > 6
+    || !candidate.introduction.every((sentence) => typeof sentence === "string" && Boolean(sentence.trim()))
+    || typeof candidate.summary !== "string"
+    || !candidate.summary.trim()
+    || !isRecord(candidate.projectSections)
+  ) return null;
+
+  const sectionValues = candidate.projectSections;
+  const sectionKeys: Array<keyof ProjectSections> = ["objectives", "methodology", "implementation", "challenges", "outcomes"];
+  if (sectionKeys.some((key) => typeof sectionValues[key] !== "string")) return null;
+  const projectSections: ProjectSections = {
+    objectives: (sectionValues.objectives as string).trim(),
+    methodology: (sectionValues.methodology as string).trim(),
+    implementation: (sectionValues.implementation as string).trim(),
+    challenges: (sectionValues.challenges as string).trim(),
+    outcomes: (sectionValues.outcomes as string).trim(),
+  };
+  if (sectionKeys.some((key) => key !== "challenges" && !projectSections[key])) return null;
+
+  return {
+    introduction: candidate.introduction.map((sentence) => (sentence as string).trim()),
+    summary: candidate.summary.trim(),
+    projectSections,
+  };
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("Origin") ?? "";
@@ -147,7 +216,7 @@ export default {
     if (!allowed) {
       return json({ error: { code: "origin_not_allowed", message: "This origin is not allowed." } }, 403);
     }
-    if (new URL(request.url).pathname !== "/api/polish") {
+    if (new URL(request.url).pathname !== "/api/generate") {
       return json({ error: { code: "not_found", message: "Endpoint not found." } }, 404, headers);
     }
     if (request.method !== "POST") {
@@ -164,11 +233,11 @@ export default {
     } catch {
       return json({ error: { code: "invalid_json", message: "Request body must be valid JSON." } }, 400, headers);
     }
-    if (!validDraft(payload)) {
+    if (!validInput(payload)) {
       return json({
         error: {
-          code: "invalid_draft",
-          message: "Provide eventTitle, date, venue, summary, highlights, and a valid participationMode.",
+          code: "invalid_input",
+          message: "Provide eventTitle, date, venue, and whatHow notes.",
         },
       }, 400, headers);
     }
@@ -176,33 +245,48 @@ export default {
       return json({ error: { code: "rate_limited", message: "Try again in a few minutes." } }, 429, headers);
     }
 
-    const draft: ReportDraft = payload;
+    const input: ReportInput = payload;
     const prompt = [
-      "Polish the event report wording in the user's language.",
-      "Preserve every fact, date, name, number, and meaning exactly. Do not invent details.",
-      "Keep optional fields empty if absent. Improve only summary and highlights.",
-      "Keep the polished text concise and no longer than the original where practical.",
-      "Return only a JSON object with string properties summary and highlights.",
-      JSON.stringify(draft),
+      "Write a concise, formal project report using only facts in the project data below. Generate every sentence of report body text from those facts; do not use boilerplate or invent details.",
+      "Silently correct any typos, spelling mistakes, grammar issues, and inconsistent capitalization from the user's input so the output is cleanly written, grammatically accurate, and properly capitalized.",
+      "Return these report sections:",
+      "- introduction: 5 to 6 complete sentences stating the project's context, objectives, and how it was conducted. Never mention themes, sponsors, or areas of focus here.",
+      "- summary: 1 or 2 concise sentences. Briefly mention provided themes, sponsors, and areas of focus here only; do not include them in any other section. Ignore blank or \"None\" values.",
+      "- projectSections.objectives: the project's objectives and intended impact.",
+      "- projectSections.methodology: how the project was planned or carried out.",
+      "- projectSections.implementation: concrete steps, activities, and tools or technologies used, if provided.",
+      "- projectSections.challenges: challenges encountered only when the input describes them; otherwise return an empty string.",
+      "- projectSections.outcomes: results and outcomes supported by the input.",
+      "Keep the report focused primarily on the project work and how it was done. Do not mention themes, sponsors, or areas of focus in projectSections. Correctly capitalize names and terms. Every projectSections value except challenges must be a complete, informative section based only on the supplied data; do not pad with generic claims.",
+      "Return ONLY a raw JSON object with keys \"introduction\" (array of 5-6 strings), \"summary\" (string), and \"projectSections\" (object with string keys \"objectives\", \"methodology\", \"implementation\", \"challenges\", and \"outcomes\"). No markdown fences or extra commentary.",
+      JSON.stringify(input),
     ].join("\n\n");
 
     try {
       const result = await env.AI.run("@cf/ibm-granite/granite-4.0-h-micro", {
-        messages: [{ role: "system", content: "You edit factual club event reports conservatively." }, { role: "user", content: prompt }],
+        messages: [
+          {
+            role: "system",
+            content: "You write factual formal project reports from structured notes. Silently correct typos, grammar, and capitalization, and follow the requested sections and strict JSON output format.",
+          },
+          { role: "user", content: prompt },
+        ],
         max_tokens: MAX_OUTPUT_TOKENS,
-        temperature: 0.2,
+        temperature: 0.25,
       });
-      if (!result.response) {
-        return json({ error: { code: "ai_unavailable", message: "The AI service returned no draft." } }, 502, headers);
+      const rawOutput = result.response ?? result.choices?.[0]?.message?.content;
+      if (rawOutput === undefined || rawOutput === null || rawOutput === "") {
+        return json({ error: { code: "ai_unavailable", message: "The AI service returned no report." } }, 502, headers);
       }
-      const text = result.response.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-      const polished: unknown = JSON.parse(text);
-      if (!isRecord(polished) || typeof polished.summary !== "string" || typeof polished.highlights !== "string") {
-        return json({ error: { code: "invalid_ai_response", message: "The AI response was not a valid draft." } }, 502, headers);
+      const generated = parseGeneratedResponse(rawOutput);
+      if (!generated) {
+        return json({ error: { code: "invalid_ai_response", message: "The AI response was not a valid report." } }, 502, headers);
       }
-      return json({ summary: polished.summary, highlights: polished.highlights }, 200, headers);
-    } catch {
-      return json({ error: { code: "ai_error", message: "Could not polish this report right now." } }, 502, headers);
+      return json(generated, 200, headers);
+    } catch (error) {
+      console.error("BoardKit AI generate failed:", error);
+      const detail = error instanceof Error ? error.message : "Could not generate this report right now.";
+      return json({ error: { code: "ai_error", message: detail } }, 502, headers);
     }
   },
 };

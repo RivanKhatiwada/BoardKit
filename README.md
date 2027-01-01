@@ -4,7 +4,7 @@
 
 BoardKit is a local-first toolkit for club boards to prepare clear, consistent event reports. It starts with an event report maker and is structured to grow into minutes and finance tools without requiring an application server.
 
-Reports are created in your browser and stored on your device. An optional Cloudflare Worker can polish report wording with Workers AI; the rest of the app works without it.
+Reports are created in your browser and stored on your device. An optional Cloudflare Worker can generate formal project reports with Workers AI; the rest of the app works without it.
 
 ## What’s included
 
@@ -69,9 +69,9 @@ The static app does not expose a Workers AI credential. Deploy the Worker as a s
 3. Ensure the Cloudflare account has Workers AI enabled. The Worker uses the platform `AI` binding; it does not need an AI API key or secret. Wrangler's local dev command connects the AI binding remotely, so it requires an authenticated Wrangler session or `CLOUDFLARE_API_TOKEN` in the shell environment, and AI requests may incur Cloudflare usage charges.
 4. From the repository root, run `npm run worker:deploy`. Wrangler builds and deploys from `worker/`.
 5. Copy the deployed Worker URL (for example, `https://boardkit-ai.<account>.workers.dev`) to `PUBLIC_AI_PROXY_URL` in `.env` for local frontend development. For a static production build, provide the same variable to the build command/environment, for example `PUBLIC_AI_PROXY_URL=https://boardkit-ai.<account>.workers.dev npm run build`. Rebuild and redeploy the site after changing it.
-6. Smoke test from an allowed origin by sending a JSON `POST` to `/api/polish` with `Content-Type: application/json` and a JSON object containing `eventTitle`, `date`, `venue`, `participationMode`, `summary`, and `highlights`. A valid request returns polished `summary` and `highlights`; check `OPTIONS` if browser CORS preflight fails. Requests without an allowed `Origin`, invalid input, and rate-limited requests return structured errors.
+6. Smoke test from an allowed origin by sending a JSON `POST` to `/api/generate` with `Content-Type: application/json` and a JSON object containing `eventTitle`, `date`, `venue`, and `whatHow`. A valid request returns an AI-generated introduction, summary, and project sections; check `OPTIONS` if browser CORS preflight fails. Requests without an allowed `Origin`, invalid input, and rate-limited requests return structured errors.
 
-The proxy uses Cloudflare's Granite 4.0 H Micro model, caps generated output at 1,200 tokens per request, and allows 20 requests per IP per 15-minute window by default. Workers AI runs only when a user invokes polishing; usage is metered per inference. KV counters are intentionally basic and can be approximate under simultaneous requests; increase robustness for higher-volume deployments. Keep the Cloudflare token used by Wrangler in your local shell or secret store, never in `.env`, frontend code, or committed files.
+The proxy uses Cloudflare's Granite 4.0 H Micro model, caps generated output at 1,200 tokens per request, and allows 20 requests per IP per 15-minute window by default. Workers AI runs only when a user invokes report generation; usage is metered per inference. KV counters are intentionally basic and can be approximate under simultaneous requests; increase robustness for higher-volume deployments. Keep the Cloudflare token used by Wrangler in your local shell or secret store, never in `.env`, frontend code, or committed files.
 
 ## Contributing
 

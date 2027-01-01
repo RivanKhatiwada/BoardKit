@@ -114,8 +114,8 @@ const base = import.meta.env.BASE_URL.endsWith("/")
                 </label>
               </div>
               <div class="generate-row">
-                <button type="button" class="button button-primary" id="generate-draft"><span aria-hidden="true">↻</span><span>Generate intro &amp; summary</span></button>
-                <small class="generate-hint">Edit any line directly inside the A4 preview.</small>
+                <button type="button" class="button button-primary" id="generate-draft"><span aria-hidden="true">✦</span><span>Generate with AI</span></button>
+                <small class="generate-hint">Generates a full formal report from your notes. Click any text in the preview to edit.</small>
               </div>
             </details>
           </div>
@@ -142,19 +142,18 @@ const base = import.meta.env.BASE_URL.endsWith("/")
 
           <div class="hidden-headings" aria-hidden="true">
             <input name="headingAbout" value="About:" /><input name="headingIntroduction" value="Introduction:" />
-            <input name="headingSummary" value="Project Summary:" /><input name="headingPhotos" value="Photos:" />
+            <input name="headingSummary" value="Summary:" /><input name="headingPhotos" value="Photos:" />
             <input name="headingFeedback" value="Feedback:" />
           </div>
         </form>
 
-        <section class="panel-group panel-actions-card" data-group="export" aria-label="Export and AI controls">
-          <p class="eyebrow">EXPORT &amp; AI</p>
+        <section class="panel-group panel-actions-card" data-group="export" aria-label="Export controls">
+          <p class="eyebrow">EXPORT</p>
           <p class="ai-status" id="ai-status" role="status" aria-live="polite"></p>
           <div class="panel-action-grid">
             <button type="button" class="button button-quiet" id="undo-edit" disabled><span aria-hidden="true">↶</span><span>Undo edit</span></button>
             <button type="button" class="button button-quiet" id="save-draft"><span aria-hidden="true">✓</span><span>Save draft</span></button>
-            <button type="button" class="button button-ai" id="polish-report"><span aria-hidden="true">✦</span><span>Polish with AI</span></button>
-            <button type="button" class="button button-primary" id="print-report"><span aria-hidden="true">↗</span><span>Export PDF</span></button>
+            <button type="button" class="button button-primary span-two" id="print-report"><span aria-hidden="true">↗</span><span>Export PDF</span></button>
           </div>
           <p class="form-footnote"><span aria-hidden="true">◉</span> Drafts stay on this device. Enable background graphics when saving PDF.</p>
         </section>
