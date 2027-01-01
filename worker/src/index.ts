@@ -150,7 +150,7 @@ async function rateLimited(request: Request, env: Env): Promise<boolean> {
   return false;
 }
 
-function parseGeneratedResponse(raw: unknown): GeneratedReport | null {
+function parseGeneratedResponse(raw: unknown, input: ReportInput): GeneratedReport | null {
   let candidate: unknown = raw;
   if (typeof candidate === "string") {
     const cleaned = candidate.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
@@ -171,7 +171,7 @@ function parseGeneratedResponse(raw: unknown): GeneratedReport | null {
 
   if (
     !Array.isArray(candidate.introduction)
-    || candidate.introduction.length < 5
+    || candidate.introduction.length < 3
     || candidate.introduction.length > 6
     || !candidate.introduction.every((sentence) => typeof sentence === "string" && Boolean(sentence.trim()))
     || typeof candidate.summary !== "string"
@@ -189,12 +189,37 @@ function parseGeneratedResponse(raw: unknown): GeneratedReport | null {
     challenges: (sectionValues.challenges as string).trim(),
     outcomes: (sectionValues.outcomes as string).trim(),
   };
-  if (sectionKeys.some((key) => key !== "challenges" && !projectSections[key])) return null;
+
+  const restrictedTerms = [input.theme, input.sponsors, input.areaOfFocus === "None" ? "" : input.areaOfFocus]
+    .flatMap((value) => value?.split(",") ?? [])
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  const removeRestrictedSentences = (text: string): string => (text.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g) ?? [text])
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => (
+      !/\b(sponsors?|sponsored|theme|area of focus)\b/i.test(sentence)
+      && !restrictedTerms.some((term) => sentence.toLowerCase().includes(term))
+    ))
+    .join(" ")
+    .trim();
+  const introduction = candidate.introduction
+    .map((sentence) => removeRestrictedSentences(sentence as string))
+    .filter(Boolean);
+  if (!introduction.length) return null;
 
   return {
-    introduction: candidate.introduction.map((sentence) => (sentence as string).trim()),
+    introduction,
     summary: candidate.summary.trim(),
-    projectSections,
+    projectSections: {
+      ...projectSections,
+      implementation: removeRestrictedSentences(projectSections.implementation),
+      methodology: removeRestrictedSentences(projectSections.methodology),
+      objectives: removeRestrictedSentences(projectSections.objectives),
+      challenges: removeRestrictedSentences(projectSections.challenges),
+      outcomes: input.outcome?.trim() || input.feedback?.trim()
+        ? removeRestrictedSentences(projectSections.outcomes)
+        : "",
+    },
   };
 }
 
@@ -247,18 +272,18 @@ export default {
 
     const input: ReportInput = payload;
     const prompt = [
-      "Write a concise, formal project report using only facts in the project data below. Generate every sentence of report body text from those facts; do not use boilerplate or invent details.",
-      "Silently correct any typos, spelling mistakes, grammar issues, and inconsistent capitalization from the user's input so the output is cleanly written, grammatically accurate, and properly capitalized.",
+      "Write a concise, formal project report using only facts explicitly stated in the project data below. Do not assume, infer, embellish, or invent details, results, feedback, participant groupings, tools, challenges, or impact.",
+      "Silently correct typos, grammar, and inconsistent capitalization. Preserve supplied names and facts accurately.",
       "Return these report sections:",
-      "- introduction: 5 to 6 complete sentences stating the project's context, objectives, and how it was conducted. Never mention themes, sponsors, or areas of focus here.",
+      "- introduction: 3 to 5 complete sentences stating the project's context, objectives, and how it was conducted. Never mention themes, sponsors, or areas of focus here.",
       "- summary: 1 or 2 concise sentences. Briefly mention provided themes, sponsors, and areas of focus here only; do not include them in any other section. Ignore blank or \"None\" values.",
-      "- projectSections.objectives: the project's objectives and intended impact.",
-      "- projectSections.methodology: how the project was planned or carried out.",
-      "- projectSections.implementation: concrete steps, activities, and tools or technologies used, if provided.",
-      "- projectSections.challenges: challenges encountered only when the input describes them; otherwise return an empty string.",
-      "- projectSections.outcomes: results and outcomes supported by the input.",
-      "Keep the report focused primarily on the project work and how it was done. Do not mention themes, sponsors, or areas of focus in projectSections. Correctly capitalize names and terms. Every projectSections value except challenges must be a complete, informative section based only on the supplied data; do not pad with generic claims.",
-      "Return ONLY a raw JSON object with keys \"introduction\" (array of 5-6 strings), \"summary\" (string), and \"projectSections\" (object with string keys \"objectives\", \"methodology\", \"implementation\", \"challenges\", and \"outcomes\"). No markdown fences or extra commentary.",
+      "- projectSections.objectives: objectives only when stated or clearly described in the data; otherwise return an empty string.",
+      "- projectSections.methodology: describe only the supplied approach or process; otherwise return an empty string.",
+      "- projectSections.implementation: include only concrete steps, activities, and tools or technologies actually named in the input; otherwise return an empty string.",
+      "- projectSections.challenges: include only challenges explicitly described in the input; otherwise return an empty string.",
+      "- projectSections.outcomes: include only results explicitly stated in the input; otherwise return an empty string.",
+      "Keep the report focused on what was done and how. Do not mention themes, sponsors, or areas of focus in projectSections. Do not add generic claims to fill space. Repeat a supported fact if needed for a coherent introduction rather than adding a new fact.",
+      "Return ONLY a raw JSON object with keys \"introduction\" (array of 3-5 strings), \"summary\" (string), and \"projectSections\" (object with string keys \"objectives\", \"methodology\", \"implementation\", \"challenges\", and \"outcomes\"). Every section value is a string; use an empty string when the input does not support that section. No markdown fences or extra commentary.",
       JSON.stringify(input),
     ].join("\n\n");
 
@@ -267,18 +292,18 @@ export default {
         messages: [
           {
             role: "system",
-            content: "You write factual formal project reports from structured notes. Silently correct typos, grammar, and capitalization, and follow the requested sections and strict JSON output format.",
+            content: "Write only factual formal project reports based on supplied notes. Never invent or assume facts. Never mention themes, sponsors, or areas of focus in the introduction or projectSections; they may appear only briefly in the 1-2 sentence summary. Silently correct spelling, grammar, and capitalization. Return only the exact requested JSON structure; use empty strings for unsupported projectSections.",
           },
           { role: "user", content: prompt },
         ],
         max_tokens: MAX_OUTPUT_TOKENS,
-        temperature: 0.25,
+        temperature: 0.1,
       });
       const rawOutput = result.response ?? result.choices?.[0]?.message?.content;
       if (rawOutput === undefined || rawOutput === null || rawOutput === "") {
         return json({ error: { code: "ai_unavailable", message: "The AI service returned no report." } }, 502, headers);
       }
-      const generated = parseGeneratedResponse(rawOutput);
+      const generated = parseGeneratedResponse(rawOutput, input);
       if (!generated) {
         return json({ error: { code: "invalid_ai_response", message: "The AI response was not a valid report." } }, 502, headers);
       }

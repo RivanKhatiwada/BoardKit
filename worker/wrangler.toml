@@ -6,10 +6,10 @@ compatibility_date = "2026-01-15"
 binding = "AI"
 
 [vars]
-# Replace with the exact allowed site origins; comma-separated.
+# Comma-separated browser origins allowed to call this API. Use no URL paths.
 ALLOWED_ORIGINS = "http://localhost:4321,https://rivankhatiwada.github.io"
 
-# Create a KV namespace and replace the example ID before deploying.
+# KV namespace used to count API requests for rate limiting.
 [[kv_namespaces]]
 binding = "RATE_LIMIT_KV"
 id = "0c1c69eedf2e4fdbbcca740d643dce02"
