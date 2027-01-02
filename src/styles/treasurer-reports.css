@@ -326,6 +326,7 @@ summary.t-section-title::after {
 .tr-table td {
   border: 0.9pt solid #1f2937;
   padding: 6pt 8pt;
+  text-align: center;
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
@@ -338,7 +339,7 @@ summary.t-section-title::after {
 .tr-table th:nth-child(1), .tr-table td:nth-child(1) { width: 20%; }
 .tr-table th:nth-child(3), .tr-table td:nth-child(3) { width: 22%; }
 .tr-opening-row td { border-bottom: 1.5pt solid #000000; }
-.tr-spacer-row td { height: 14pt; padding: 0; }
+.tr-spacer-row td { height: 14pt; padding: 0; border: 0; }
 .tr-date-cell { text-align: center; white-space: nowrap; }
 .tr-small-cell { font-size: 7.5pt; white-space: normal; line-height: 1.25; }
 .tr-amount-cell { text-align: center; white-space: nowrap; }
@@ -346,14 +347,6 @@ summary.t-section-title::after {
 .tr-section-row td { font-size: 11pt; }
 .tr-placeholder-cell { font-size: 8.5pt; color: #4b5563; }
 .tr-total-row td { font-weight: 700; }
-.tr-closing-row td {
-  font-weight: 700;
-  border-top: 1.4pt solid #000000;
-  background: #f9fafb;
-  print-color-adjust: exact;
-  -webkit-print-color-adjust: exact;
-}
-
 .tr-signatures {
   display: grid;
   grid-template-columns: 1fr 1fr;

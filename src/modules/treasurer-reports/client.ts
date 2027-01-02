@@ -9,6 +9,7 @@ import {
   type SignatureMode,
   type TreasurerReport,
 } from "./model";
+import { ordinalDate } from "../ordinal-date";
 import { clearTreasurerDraft, loadTreasurerDraft, saveTreasurerDraft } from "./storage";
 
 const A4_WIDTH_PX = 793.7;
@@ -54,14 +55,6 @@ if (form) {
         setStatus("Save failed", "error");
       }
     }, 300);
-  }
-
-  function formatDate(iso: string): string {
-    if (!iso) return "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
-    const [y, m, d] = iso.split("-").map(Number);
-    if (!y || !m || !d) return iso;
-    return `${y}/${String(m).padStart(2, "0")}/${String(d).padStart(2, "0")}`;
   }
 
   function applyScale(): void {
@@ -212,6 +205,13 @@ if (form) {
     return td;
   }
 
+  function makeDateCell(isoDate: string, fallback: string, className: string): HTMLTableCellElement {
+    const cell = makeCell("", className);
+    if (isoDate.trim()) cell.append(ordinalDate(isoDate, { month: "long", dayFirst: true }));
+    else cell.textContent = fallback;
+    return cell;
+  }
+
   function renderPreview(): void {
     const totals = computeTotals();
     byId("income-total-display").textContent = formatAmount(totals.incomeTotal);
@@ -274,7 +274,7 @@ if (form) {
         const begRow = document.createElement("tr");
         begRow.className = "tr-opening-row";
         begRow.append(
-          makeCell(formatDate(draft.beginningBalanceDate) || "(Last Day of Previous month)", "tr-date-cell tr-small-cell"),
+          makeDateCell(draft.beginningBalanceDate, "(Last Day of Previous month)", "tr-date-cell tr-small-cell"),
           makeCell("Beginning Balance"),
           makeCell(draft.beginningBalanceAmount.trim() !== "" ? formatAmount(totals.beginning) : "—", "tr-amount-cell"),
         );
@@ -300,7 +300,7 @@ if (form) {
         filledIncome.forEach((item) => {
           const tr = document.createElement("tr");
           tr.append(
-            makeCell(formatDate(item.date) || "—", "tr-date-cell"),
+            makeDateCell(item.date, "—", "tr-date-cell"),
             makeCell(item.particulars || "—"),
             makeCell(item.amount.trim() !== "" ? formatAmount(parseAmount(item.amount)) : "—", "tr-amount-cell"),
           );
@@ -332,7 +332,7 @@ if (form) {
         filledExpenses.forEach((item) => {
           const tr = document.createElement("tr");
           tr.append(
-            makeCell(formatDate(item.date) || "—", "tr-date-cell"),
+            makeDateCell(item.date, "—", "tr-date-cell"),
             makeCell(item.particulars || "—"),
             makeCell(item.amount.trim() !== "" ? formatAmount(parseAmount(item.amount)) : "—", "tr-amount-cell"),
           );
@@ -344,12 +344,6 @@ if (form) {
         expTotal.append(makeCell(""), makeCell("Total", "tr-center-cell"), makeCell(formatAmount(totals.expensesTotal), "tr-amount-cell"));
         tbody.append(expTotal);
       }
-
-      // Closing Balance row
-      const closingRow = document.createElement("tr");
-      closingRow.className = "tr-closing-row";
-      closingRow.append(makeCell(""), makeCell("Closing Balance", "tr-center-cell"), makeCell(formatAmount(totals.closing), "tr-amount-cell"));
-      tbody.append(closingRow);
 
       table.append(tbody);
       doc.append(table);
