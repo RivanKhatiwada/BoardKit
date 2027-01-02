@@ -13,7 +13,7 @@ BoardKit helps club teams turn project notes into a formal report. Add event det
 - Add guests, feedback, a club letterhead, and event photos.
 - Save drafts locally in your browser and print or export reports to PDF.
 - Install BoardKit as a progressive web app and use its cached app shell offline.
-- In Meeting Minutes, choose meeting time from a time picker and paste a numbered or bulleted attendance list to fill member names and update the present count.
+- In Meeting Minutes, edit report text directly on the preview, choose meeting time from a time picker, and paste a numbered or bulleted attendance list to fill member names and update the present count.
 - Treasurer, Director, and Meeting Minutes reports include side-by-side submission and approval signatures; report dates display ordinal suffixes as superscripts.
 
 > **Live site:** This repository is published as a GitHub Pages project site at [`rivankhatiwada.github.io/BoardKit/`](https://rivankhatiwada.github.io/BoardKit/).
@@ -87,17 +87,57 @@ The GitHub Pages workflow already builds the frontend with the production Worker
 | `npm run worker:dev` | Run the Worker locally with Wrangler |
 | `npm run worker:deploy` | Deploy the Worker to Cloudflare |
 
-## Project layout
+## How the app fits together
+
+The browser renders the report workspaces and keeps drafts on the current device. Only AI report generation sends project details to the Cloudflare Worker.
+
+```mermaid
+flowchart LR
+  person[Club member] --> pages[Astro pages]
+  pages --> modules[Report modules]
+  modules --> drafts[Browser local storage]
+  modules --> reports[Live previews and PDF print]
+  modules -->|Generate with AI| worker[Cloudflare Worker]
+  worker --> model[Cloudflare Workers AI]
+```
+
+### Source modules
+
+Each report module separates its screen behavior, data shape, and local draft storage:
+
+| Module | What it does |
+| --- | --- |
+| `src/modules/event-report/` | Project/event report form, live document preview, photos and letterhead, AI generation, report data model, and browser draft storage. |
+| `src/modules/minutes/` | Meeting details, attendance, agendas, discussions, signatures, inline preview editing, validation, printing, and local draft storage. |
+| `src/modules/treasurer-reports/` | Treasurer report editor, financial calculations and report data, live preview, signatures, and local draft storage. |
+| `src/modules/director-report/` | Director report editor, report data, live preview, signatures, and local draft storage. |
+| `src/modules/ordinal-date.ts` | Shared safe DOM formatter for dates with superscript ordinal suffixes. |
+| `src/modules/registry.ts` | Central list of the report modules shown by the home screen. |
+
+Within each report module, `client.ts` connects the page controls to the preview and draft; `model.ts` defines the report data and defaults; and `storage.ts` reads, writes, or clears that module's browser-saved draft. The Treasurer and Minutes modules also have an `index.ts` entry used by the module registry.
+
+### Pages and supporting files
+
+| Path | Purpose |
+| --- | --- |
+| `src/pages/index.astro` | Home screen and links to the report workspaces. |
+| `src/pages/event-report.astro` | Project/event report workspace. |
+| `src/pages/minutes.astro` | Meeting minutes workspace. |
+| `src/pages/treasurer-reports.astro` | Treasurer report workspace. |
+| `src/pages/director-report.astro` | Director report workspace. |
+| `src/layouts/BaseLayout.astro` | Shared HTML document shell, metadata, global styles, and app-wide elements. |
+| `src/styles/` | Shared styling plus workspace-specific screen and print layouts. |
+| `worker/` | Cloudflare Worker endpoint that validates and forwards report-generation requests to Workers AI. |
+| `public/` | Static assets, PWA manifest, icons, and service worker for install and offline app-shell support. |
 
 ```text
 src/
-  layouts/             Shared page layout
-  modules/
-    event-report/      Report editor, model, and local draft storage
-  pages/               Astro pages
-  styles/              Application and print styles
-worker/                Cloudflare Workers AI API
-public/                PWA manifest, icons, and service worker
+  layouts/             Shared Astro layout
+  modules/             Report modules, shared date helper, and registry
+  pages/               Home and report workspaces
+  styles/              Shared, workspace, and print styles
+worker/                Cloudflare AI API
+public/                PWA assets and service worker
 ```
 
 ## Privacy and project contributions

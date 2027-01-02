@@ -96,7 +96,141 @@ if (form) {
     const scale = Math.min(1, available / A4_WIDTH_PX);
     sheetWrap.style.setProperty("--sheet-scale", scale.toFixed(4));
     sheetWrap.style.width = `${Math.round(A4_WIDTH_PX * scale)}px`;
-    sheetWrap.style.height = `${Math.round(A4_HEIGHT_PX * scale)}px`;
+    const documentHeight = Math.max(A4_HEIGHT_PX, preview.scrollHeight);
+    sheetWrap.style.height = `${Math.round(documentHeight * scale)}px`;
+  }
+
+  function makeEditable<T extends HTMLElement>(
+    element: T,
+    fieldName: string,
+    label: string,
+    index?: number,
+  ): T {
+    element.contentEditable = "true";
+    element.dataset.editField = fieldName;
+    if (index !== undefined) element.dataset.editIndex = String(index);
+    element.setAttribute("aria-label", `Edit ${label}`);
+    element.spellcheck = true;
+    element.classList.add("doc-editable");
+    return element;
+  }
+
+  function editableValue(fieldName: string, label: string, value: string): HTMLSpanElement {
+    const span = makeEditable(document.createElement("span"), fieldName, label);
+    span.textContent = value;
+    return span;
+  }
+
+  function parseEditableDate(value: string): string {
+    const text = value.trim().replace(/(\d+)(?:st|nd|rd|th)\b/gi, "$1");
+    const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (isoDate) {
+      const date = new Date(Date.UTC(Number(isoDate[1]), Number(isoDate[2]) - 1, Number(isoDate[3])));
+      if (
+        date.getUTCFullYear() === Number(isoDate[1])
+        && date.getUTCMonth() === Number(isoDate[2]) - 1
+        && date.getUTCDate() === Number(isoDate[3])
+      ) return text;
+    }
+
+    const date = new Date(text);
+    if (Number.isNaN(date.getTime())) return value;
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+  }
+
+  function saveInlineEdit(target: HTMLElement): void {
+    const fieldName = target.dataset.editField;
+    if (!fieldName) return;
+    const value = target.innerText.replace(/\r/g, "").replace(/\n+$/, "");
+    const index = Number(target.dataset.editIndex);
+
+    switch (fieldName) {
+      case "clubName":
+      case "sponsorClub":
+      case "meetingNumber":
+      case "venue":
+      case "presentCount":
+      case "absentCount":
+        draft[fieldName] = value;
+        break;
+      case "secretaryName":
+      case "approverName":
+        draft[fieldName] = value.replace(/^itr\.?\s*/i, "").replace(/,\s*$/, "").trim();
+        break;
+      case "date":
+        draft.date = parseEditableDate(value);
+        break;
+      case "time":
+        draft.time = normalizeTime(value) || value;
+        break;
+      case "presentMembers":
+        if (Number.isInteger(index) && index >= 0 && index < draft.presentMembers.length) {
+          draft.presentMembers[index] = value;
+        }
+        break;
+      case "agendas":
+        if (Number.isInteger(index) && index >= 0 && index < draft.agendas.length) draft.agendas[index] = value;
+        break;
+      case "discussions":
+        if (Number.isInteger(index) && index >= 0 && index < draft.discussions.length) {
+          draft.discussions[index] = value;
+        }
+        break;
+      default:
+        return;
+    }
+
+    const formField = minutesForm.elements.namedItem(fieldName);
+    if (formField instanceof HTMLInputElement || formField instanceof HTMLSelectElement) {
+      if (fieldName === "date") formField.value = /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date : "";
+      else if (fieldName === "time") formField.value = normalizeTime(draft.time);
+      else if (fieldName === "secretaryName" || fieldName === "approverName") formField.value = draft[fieldName];
+      else formField.value = value;
+    }
+
+    const listContainers: Record<string, string> = {
+      presentMembers: "member-rows",
+      agendas: "agenda-rows",
+      discussions: "discussion-rows",
+    };
+    const listContainer = listContainers[fieldName];
+    if (listContainer && Number.isInteger(index)) {
+      const input = byId(listContainer).querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")[index];
+      if (input) input.value = value;
+    }
+
+    scheduleSave();
+    window.requestAnimationFrame(applyScale);
+  }
+
+  function finishInlineEdit(target: HTMLElement): void {
+    switch (target.dataset.editField) {
+      case "date":
+        target.replaceChildren(
+          draft.date
+            ? ordinalDate(draft.date, { month: "long", dayFirst: true })
+            : document.createTextNode("________________"),
+        );
+        break;
+      case "time":
+        target.textContent = formatTime(draft.time) || "________________";
+        break;
+      case "secretaryName":
+        target.textContent = draft.secretaryName ? formatItrName(draft.secretaryName) : "Itr. Name";
+        break;
+      case "approverName":
+        target.textContent = draft.approverName ? formatItrName(draft.approverName) : "Itr. Name";
+        break;
+      case "clubName":
+        preview.querySelectorAll<HTMLElement>(".doc-sig-club").forEach((element) => {
+          element.textContent = `Interact Club of ${draft.clubName || "Devbhumi"}`;
+        });
+        break;
+    }
   }
 
   function drawListEditor(
@@ -226,11 +360,14 @@ if (form) {
 
     const clubLine = document.createElement("h2");
     clubLine.className = "doc-club";
-    clubLine.textContent = `Interact Club of ${clubDisplay}`;
+    clubLine.append(document.createTextNode("Interact Club of "), editableValue("clubName", "club name", clubDisplay));
 
     const sponsorLine = document.createElement("p");
     sponsorLine.className = "doc-sponsor";
-    sponsorLine.textContent = `Sponsored by: Rotary Club of ${draft.sponsorClub || "Birtamod Mid-Town"}`;
+    sponsorLine.append(
+      document.createTextNode("Sponsored by: Rotary Club of "),
+      editableValue("sponsorClub", "sponsor club", draft.sponsorClub || "Birtamod Mid-Town"),
+    );
 
     const typeLine = document.createElement("p");
     typeLine.className = "doc-type";
@@ -238,7 +375,10 @@ if (form) {
 
     const noLine = document.createElement("p");
     noLine.className = "doc-meeting-no";
-    noLine.textContent = `Meeting no. ${draft.meetingNumber || "___"}`;
+    noLine.append(
+      document.createTextNode("Meeting no. "),
+      editableValue("meetingNumber", "meeting number", draft.meetingNumber || "___"),
+    );
 
     header.append(clubLine, sponsorLine, typeLine, noLine);
     doc.append(header);
@@ -254,8 +394,16 @@ if (form) {
     for (const [label, val] of rows) {
       const p = document.createElement("p");
       p.append(document.createTextNode(`${label} `));
-      if (label === "Date:" && draft.date) p.append(ordinalDate(draft.date, { month: "long", dayFirst: true }));
-      else p.append(document.createTextNode(val));
+      if (label === "Date:") {
+        const dateValue = makeEditable(document.createElement("span"), "date", "date");
+        if (draft.date) dateValue.append(ordinalDate(draft.date, { month: "long", dayFirst: true }));
+        else dateValue.textContent = "________________";
+        p.append(dateValue);
+      } else {
+        const editField = label === "Time:" ? "time" : "venue";
+        const editLabel = label === "Time:" ? "time" : "venue";
+        p.append(editableValue(editField, editLabel, val));
+      }
       meta.append(p);
     }
     doc.append(meta);
@@ -264,11 +412,11 @@ if (form) {
     divider.className = "doc-divider";
     doc.append(divider);
 
-    // Attendence section (matching render spelling & hierarchy)
+    // Attendance section
     const attendance = document.createElement("section");
     attendance.className = "doc-section";
     const attHeading = document.createElement("h3");
-    attHeading.textContent = "Attendence";
+    attHeading.textContent = "Attendance";
     const membersSub = document.createElement("p");
     membersSub.className = "doc-subheading";
     membersSub.textContent = "Present members:";
@@ -276,9 +424,9 @@ if (form) {
 
     const members = draft.presentMembers.map((m) => m.trim()).filter(Boolean);
     const membersOl = document.createElement("ol");
-    (members.length ? members : [" "]).forEach((m) => {
+    (members.length ? members : [" "]).forEach((m, index) => {
       const li = document.createElement("li");
-      li.textContent = m;
+      makeEditable(li, "presentMembers", `present member ${index + 1}`, index).textContent = m;
       membersOl.append(li);
     });
     attendance.append(membersOl);
@@ -286,13 +434,19 @@ if (form) {
     const counts = document.createElement("div");
     counts.className = "doc-counts";
     const presentP = document.createElement("p");
-    presentP.textContent = `Present: ${draft.presentCount || (members.length ? String(members.length) : "___")}`;
+    presentP.append(
+      document.createTextNode("Present: "),
+      editableValue("presentCount", "present count", draft.presentCount || (members.length ? String(members.length) : "___")),
+    );
     counts.append(presentP);
 
     // Absent: rendered ONLY for Board meetings
     if (draft.meetingType === "Board") {
       const absentP = document.createElement("p");
-      absentP.textContent = `Absent: ${draft.absentCount || "___"}`;
+      absentP.append(
+        document.createTextNode("Absent: "),
+        editableValue("absentCount", "absent count", draft.absentCount || "___"),
+      );
       counts.append(absentP);
     }
     attendance.append(counts);
@@ -306,9 +460,9 @@ if (form) {
     agendaHeading.textContent = "Agendas:";
     agendaSec.append(agendaHeading);
     const agendaOl = document.createElement("ol");
-    (agendas.length ? agendas : [" "]).forEach((a) => {
+    (agendas.length ? agendas : [" "]).forEach((a, index) => {
       const li = document.createElement("li");
-      li.textContent = a;
+      makeEditable(li, "agendas", `agenda topic ${index + 1}`, index).textContent = a;
       agendaOl.append(li);
     });
     agendaSec.append(agendaOl);
@@ -322,9 +476,9 @@ if (form) {
     discHeading.textContent = "Discussions";
     discSec.append(discHeading);
     const discOl = document.createElement("ol");
-    (discussions.length ? discussions : [" "]).forEach((d) => {
+    (discussions.length ? discussions : [" "]).forEach((d, index) => {
       const li = document.createElement("li");
-      li.textContent = d;
+      makeEditable(li, "discussions", `discussion point ${index + 1}`, index).textContent = d;
       discOl.append(li);
     });
     discSec.append(discOl);
@@ -344,12 +498,16 @@ if (form) {
     secLine.className = "doc-sig-line";
     const secName = document.createElement("p");
     secName.className = "doc-sig-line-text";
-    secName.textContent = `${draft.secretaryName ? formatItrName(draft.secretaryName) : "Itr. Name"},`;
+    secName.append(
+      editableValue("secretaryName", "Secretary name", draft.secretaryName ? formatItrName(draft.secretaryName) : "Itr. Name"),
+      document.createTextNode(","),
+    );
     const secRole = document.createElement("p");
     secRole.className = "doc-sig-line-text";
     secRole.textContent = "Secretary,";
     const secClub = document.createElement("p");
     secClub.className = "doc-sig-line-text";
+    secClub.classList.add("doc-sig-club");
     secClub.textContent = `Interact Club of ${clubDisplay}`;
     secCol.append(secLine, secName, secRole, secClub);
 
@@ -363,12 +521,16 @@ if (form) {
     appLine.className = "doc-sig-line";
     const appName = document.createElement("p");
     appName.className = "doc-sig-line-text";
-    appName.textContent = `${draft.approverName ? formatItrName(draft.approverName) : "Itr. Name"},`;
+    appName.append(
+      editableValue("approverName", "approver name", draft.approverName ? formatItrName(draft.approverName) : "Itr. Name"),
+      document.createTextNode(","),
+    );
     const appRole = document.createElement("p");
     appRole.className = "doc-sig-line-text";
     appRole.textContent = draft.presidentAbsent ? "Chair of the meeting," : "President,";
     const appClub = document.createElement("p");
     appClub.className = "doc-sig-line-text";
+    appClub.classList.add("doc-sig-club");
     appClub.textContent = `Interact Club of ${clubDisplay}`;
     appCol.append(appLine, appName, appRole, appClub);
 
@@ -548,6 +710,21 @@ if (form) {
       const mode = btn.dataset.mode as SignatureMode;
       if (role && mode) setSignatureMode(role, mode);
     });
+  });
+
+  preview.addEventListener("input", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLElement && target.isContentEditable) saveInlineEdit(target);
+  });
+  preview.addEventListener("focusout", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLElement && target.dataset.editField) finishInlineEdit(target);
+  });
+  preview.addEventListener("keydown", (event) => {
+    const target = event.target;
+    if (event.key === "Enter" && target instanceof HTMLElement && target.dataset.editField !== "discussions") {
+      event.preventDefault();
+    }
   });
 
   minutesForm.addEventListener("input", () => {

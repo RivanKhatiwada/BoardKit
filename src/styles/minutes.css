@@ -311,6 +311,7 @@ summary.m-section-title::after {
   font: 700 20px/1.15 "Manrope", sans-serif;
   letter-spacing: -0.5px;
 }
+.m-edit-hint { margin: 4px 0 0; color: var(--muted); font-size: 10px; }
 .minutes-badge {
   padding: 4px 10px;
   border: 1px solid #6b5829;
@@ -335,11 +336,16 @@ summary.m-section-title::after {
 }
 .minutes-page {
   width: 210mm;
-  height: 297mm;
+  min-height: 297mm;
   padding: 20mm 22mm;
-  overflow: hidden;
   border: 1px solid #2a3b31;
-  background: #ffffff;
+  background: repeating-linear-gradient(
+    to bottom,
+    #ffffff 0,
+    #ffffff calc(297mm - 1px),
+    #dfe3df calc(297mm - 1px),
+    #dfe3df 297mm
+  );
   color: #111827;
   box-shadow: 0 10px 30px #00000044;
   transform: scale(var(--sheet-scale, 1));
@@ -351,16 +357,16 @@ summary.m-section-title::after {
 .doc-inner {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  min-height: 257mm;
 }
 .doc-header {
   text-align: center;
   margin-bottom: 14pt;
 }
-.doc-club { margin: 0 0 2pt; font-size: 16pt; font-weight: 700; }
-.doc-sponsor { margin: 0 0 6pt; font-size: 11.5pt; color: #1f2937; }
-.doc-type { margin: 0 0 2pt; font-size: 12.5pt; font-weight: 600; }
-.doc-meeting-no { margin: 0; font-size: 11.5pt; }
+.doc-club { margin: 0 0 3pt; font-size: 18pt; font-weight: 700; line-height: 1.25; }
+.doc-sponsor { margin: 0 0 7pt; font-size: 11.5pt; color: #1f2937; }
+.doc-type { margin: 0 0 3pt; font-size: 14pt; font-weight: 700; }
+.doc-meeting-no { margin: 0; font-size: 12pt; font-weight: 600; }
 
 .doc-meta {
   display: grid;
@@ -375,16 +381,16 @@ summary.m-section-title::after {
   border-top: 1pt solid #111827;
 }
 
-.doc-section { margin-bottom: 12pt; }
+.doc-section { margin-bottom: 14pt; }
 .doc-section h3 {
-  margin: 0 0 4pt;
-  font-size: 12.5pt;
+  margin: 0 0 5pt;
+  font-size: 14pt;
   font-weight: 700;
 }
 .doc-subheading {
-  margin: 0 0 3pt;
-  font-size: 11.5pt;
-  font-weight: 600;
+  margin: 0 0 4pt;
+  font-size: 12pt;
+  font-weight: 700;
 }
 .doc-counts {
   margin-top: 6pt;
@@ -392,15 +398,16 @@ summary.m-section-title::after {
 }
 .doc-counts p { margin: 0 0 2pt; }
 .doc-section p { margin: 0 0 2pt; font-size: 11.5pt; }
-.doc-section ol { margin: 0; padding-left: 18pt; font-size: 11.5pt; }
-.doc-section li { margin-bottom: 3pt; overflow-wrap: anywhere; }
+.doc-section ol { margin: 0; padding-left: 20pt; font-size: 11.5pt; line-height: 1.55; }
+.doc-section li { margin-bottom: 4pt; overflow-wrap: anywhere; white-space: pre-wrap; }
 
 .doc-signatures {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 28pt;
   margin-top: auto;
-  padding-top: 22pt;
+  padding-top: 26pt;
+  break-inside: avoid;
 }
 .doc-sig-col { text-align: left; }
 .doc-sig-heading {
@@ -425,6 +432,18 @@ summary.m-section-title::after {
 .doc-sig-missing { font-size: 9pt; color: #b91c1c; font-style: italic; }
 .doc-sig-line { border-top: 1pt solid #111827; margin-bottom: 4pt; }
 .doc-sig-line-text { margin: 0 0 1pt; font-size: 11pt; color: #111827; }
+.doc-editable {
+  border-bottom: 1px dashed #cbd5e1;
+  cursor: text;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.doc-editable:hover { border-bottom-color: #9ca3af; }
+.doc-editable:focus {
+  border-radius: 2px;
+  outline: 2px solid #9ac6ab;
+  outline-offset: 2px;
+  background: #f0fdf4;
+}
 
 .minutes-mobile-nav { display: none; }
 [hidden] { display: none !important; }
@@ -494,19 +513,26 @@ summary.m-section-title::after {
 }
 
 @media print {
-  @page { size: A4; margin: 0; }
-  html, body { width: 210mm; margin: 0; padding: 0; background: #ffffff !important; }
+  @page { size: A4; margin: 20mm 22mm; }
+  html, body { width: auto; margin: 0; padding: 0; background: #ffffff !important; }
   .minutes-shell { display: block !important; padding: 0 !important; background: #ffffff !important; }
   .minutes-panel, .minutes-stage-header, .minutes-mobile-nav { display: none !important; }
   .minutes-stage { display: block !important; padding: 0 !important; }
-  .minutes-sheet-wrap { width: 210mm !important; height: 297mm !important; }
+  .minutes-sheet-wrap { width: auto !important; height: auto !important; }
   .minutes-page {
-    width: 210mm !important;
-    height: 297mm !important;
+    width: auto !important;
+    min-height: 257mm !important;
+    height: auto !important;
+    padding: 0 !important;
     border: 0 !important;
     box-shadow: none !important;
     transform: none !important;
+    background: #ffffff !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  .doc-inner { display: block; min-height: 0; }
+  .doc-signatures { margin-top: 26pt; padding-top: 0; }
+  .doc-editable { border: 0; background: transparent !important; outline: 0 !important; }
+  .doc-section li { break-inside: avoid; }
 }
