@@ -149,6 +149,7 @@ if (form) {
 
   function drawAllLists(): void {
     drawListEditor("member-rows", draft.presentMembers, "Itr. Name - Role", false, true, drawAllLists);
+    drawListEditor("guest-rows", draft.guests, "Guest name", false, false, drawAllLists);
     drawListEditor("agenda-rows", draft.agendas, "Agenda topic", false, true, drawAllLists);
     drawListEditor("discussion-rows", draft.discussions, "Discussion summary / decision", true, true, drawAllLists);
   }
@@ -297,6 +298,23 @@ if (form) {
     }
     attendance.append(counts);
     doc.append(attendance);
+
+    const guestSection = document.createElement("section");
+    guestSection.className = "doc-section";
+    const guestHeading = document.createElement("h3");
+    guestHeading.textContent = "Guests:";
+    guestSection.append(guestHeading);
+    const guests = draft.guests.map((name) => name.trim()).filter(Boolean);
+    if (guests.length) {
+      const guestList = document.createElement("ol");
+      guests.forEach((name) => {
+        const li = document.createElement("li");
+        li.textContent = name;
+        guestList.append(li);
+      });
+      guestSection.append(guestList);
+    }
+    doc.append(guestSection);
 
     // Agendas:
     const agendas = draft.agendas.map((a) => a.trim()).filter(Boolean);
@@ -567,16 +585,35 @@ if (form) {
     renderPreview();
     scheduleSave();
   });
+  byId("add-guest").addEventListener("click", () => {
+    draft.guests.push("");
+    drawAllLists();
+    renderPreview();
+    scheduleSave();
+  });
   const memberListDialog = byId<HTMLDialogElement>("member-list-dialog");
   const memberListInput = byId<HTMLTextAreaElement>("member-list-input");
-  byId("paste-members").addEventListener("click", () => {
+  const memberListTitle = byId("member-list-title");
+  const memberListDescription = byId("member-list-description");
+  const memberListStatus = byId("member-list-status");
+  const importPastedList = byId<HTMLButtonElement>("import-paste-members");
+  let pasteTarget: "presentMembers" | "guests" = "presentMembers";
+  function openPasteDialog(target: "presentMembers" | "guests"): void {
+    pasteTarget = target;
     memberListInput.value = "";
-    byId("member-list-status").textContent = "";
+    memberListStatus.textContent = "";
+    const isPresentList = target === "presentMembers";
+    memberListTitle.textContent = isPresentList ? "Paste present members" : "Paste guests";
+    memberListDescription.textContent = "Paste one name per line. Numbering and bullets will be removed.";
+    memberListInput.setAttribute("aria-label", isPresentList ? "Pasted member names" : "Pasted guest names");
+    importPastedList.textContent = isPresentList ? "Add members" : "Add guests";
     memberListDialog.showModal();
     memberListInput.focus();
-  });
+  }
+  byId("paste-members").addEventListener("click", () => openPasteDialog("presentMembers"));
+  byId("paste-guests").addEventListener("click", () => openPasteDialog("guests"));
   byId("cancel-paste-members").addEventListener("click", () => memberListDialog.close());
-  byId("import-paste-members").addEventListener("click", () => {
+  importPastedList.addEventListener("click", () => {
     const names = memberListInput.value
       .split(/\r?\n/)
       .map((line) => line
@@ -586,14 +623,18 @@ if (form) {
       .filter(Boolean);
 
     if (!names.length) {
-      byId("member-list-status").textContent = "Paste one member name per line.";
+      memberListStatus.textContent = "Paste one name per line.";
       memberListInput.focus();
       return;
     }
 
-    draft.presentMembers = names;
-    draft.presentCount = String(names.length);
-    field<HTMLInputElement>("presentCount").value = draft.presentCount;
+    if (pasteTarget === "presentMembers") {
+      draft.presentMembers = names;
+      draft.presentCount = String(names.length);
+      field<HTMLInputElement>("presentCount").value = draft.presentCount;
+    } else {
+      draft.guests = names;
+    }
     drawAllLists();
     renderPreview();
     scheduleSave();

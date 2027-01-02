@@ -85,16 +85,6 @@ const base = import.meta.env.BASE_URL.endsWith("/")
                 </div>
               </div>
               <div class="m-rows" id="member-rows"></div>
-              <dialog class="m-paste-dialog" id="member-list-dialog" aria-labelledby="member-list-title">
-                <h3 id="member-list-title">Paste present members</h3>
-                <p id="member-list-description">Paste one name per line. Numbering and bullets will be removed.</p>
-                <textarea id="member-list-input" rows="8" aria-label="Pasted member names" placeholder={"1. Itr. Alex Smith - Secretary\n2. Itr. Jamie Lee - Treasurer"}></textarea>
-                <small class="m-hint" id="member-list-status" role="status"></small>
-                <div class="m-paste-actions">
-                  <button type="button" class="text-btn" id="cancel-paste-members">Cancel</button>
-                  <button type="button" class="m-paste-submit" id="import-paste-members">Add members</button>
-                </div>
-              </dialog>
               <small class="m-error" data-error="presentMembers"></small>
               <div class="m-grid" style="margin-top: 10px;">
                 <label class="m-field">
@@ -108,8 +98,25 @@ const base = import.meta.env.BASE_URL.endsWith("/")
                   <small class="m-error" data-error="absentCount"></small>
                 </label>
               </div>
-              <div class="m-list-header m-guests-header">
-                <span class="m-list-label">Guests</span>
+            </details>
+            <dialog class="m-paste-dialog" id="member-list-dialog" aria-labelledby="member-list-title">
+              <h3 id="member-list-title">Paste present members</h3>
+              <p id="member-list-description">Paste one name per line. Numbering and bullets will be removed.</p>
+              <textarea id="member-list-input" rows="8" aria-label="Pasted member names" placeholder={"1. Itr. Alex Smith - Secretary\n2. Itr. Jamie Lee - Treasurer"}></textarea>
+              <small class="m-hint" id="member-list-status" role="status"></small>
+              <div class="m-paste-actions">
+                <button type="button" class="text-btn" id="cancel-paste-members">Cancel</button>
+                <button type="button" class="m-paste-submit" id="import-paste-members">Add members</button>
+              </div>
+            </dialog>
+
+            <details class="m-card" open>
+              <summary class="m-section-title">
+                <span class="m-step">03</span>
+                <div><h2>Guests</h2><p>Visitors and non-members attending the meeting.</p></div>
+              </summary>
+              <div class="m-list-header">
+                <span class="m-list-label">Guest list</span>
                 <div class="m-list-actions">
                   <button type="button" class="text-btn" id="paste-guests">Paste a list</button>
                   <button type="button" class="text-btn" id="add-guest">＋ Add guest</button>
@@ -120,7 +127,7 @@ const base = import.meta.env.BASE_URL.endsWith("/")
 
             <details class="m-card" open>
               <summary class="m-section-title">
-                <span class="m-step">03</span>
+                <span class="m-step">04</span>
                 <div><h2>Agendas</h2><p>Numbered meeting topics.</p></div>
               </summary>
               <div class="m-list-header">
@@ -133,7 +140,7 @@ const base = import.meta.env.BASE_URL.endsWith("/")
 
             <details class="m-card" open>
               <summary class="m-section-title">
-                <span class="m-step">04</span>
+                <span class="m-step">05</span>
                 <div><h2>Discussions</h2><p>Numbered summary points and decisions.</p></div>
               </summary>
               <div class="m-list-header">
@@ -148,7 +155,7 @@ const base = import.meta.env.BASE_URL.endsWith("/")
           <div class="m-group" data-group="sign">
             <details class="m-card" open>
               <summary class="m-section-title">
-                <span class="m-step">05</span>
+                <span class="m-step">06</span>
                 <div><h2>Dual signatures</h2><p>Both Secretary &amp; President/Chair required to finalize.</p></div>
               </summary>
 
@@ -217,9 +224,7 @@ const base = import.meta.env.BASE_URL.endsWith("/")
           <div class="m-action-grid">
             <button type="button" class="m-btn m-btn-quiet" id="minutes-save">✓ Save draft</button>
             <button type="button" class="m-btn m-btn-primary" id="minutes-export">↗ Export PDF</button>
-            <button type="button" class="m-btn m-btn-quiet drive-save-button" id="drive-save">Save to Google Drive</button>
           </div>
-          <p class="drive-save-status" id="drive-save-status" role="status" aria-live="polite"></p>
           <p class="m-footnote">Draft previews stay live anytime. Both Secretary and President/Chair signatures are required before exporting PDF.</p>
         </section>
       </div>

@@ -9,7 +9,6 @@ import {
   type SignatureMode,
   type TreasurerReport,
 } from "./model";
-import { bindGoogleDriveSave } from "../google-drive";
 import { clearTreasurerDraft, loadTreasurerDraft, saveTreasurerDraft } from "./storage";
 
 const A4_WIDTH_PX = 793.7;
@@ -601,22 +600,6 @@ if (form) {
       return;
     }
     window.print();
-  });
-
-  bindGoogleDriveSave({
-    button: byId<HTMLButtonElement>("drive-save"),
-    preview,
-    pageSelector: ".treasurer-page",
-    filename: () => `${draft.reportMonth || "Monthly"} Treasurer Report.pdf`,
-    validate: () => {
-      readForm();
-      renderPreview();
-      return validate();
-    },
-    status: byId("drive-save-status"),
-    onInvalid: () => {
-      if (window.innerWidth < 1024) setMobileTab("sign");
-    },
   });
 
   byId("treasurer-clear").addEventListener("click", () => {

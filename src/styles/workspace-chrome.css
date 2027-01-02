@@ -244,19 +244,6 @@
     box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.28);
   }
 
-  .drive-save-button { grid-column: 1 / -1; }
-  .drive-save-button:disabled { opacity: 0.7; cursor: wait; }
-  .drive-save-status {
-    min-height: 14px;
-    margin: 6px 0 0;
-    color: var(--muted);
-    font-size: 10px;
-    line-height: 1.4;
-  }
-  .drive-save-status:empty { display: none; }
-  .drive-save-status.is-error { color: var(--danger); }
-  .drive-save-status a { color: #9ac6ab; font-weight: 700; }
-
   /* Glassmorphic mobile bottom navbar (< 1024px) */
   @media (max-width: 1023px) {
     .mobile-bottom-nav,

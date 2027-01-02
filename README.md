@@ -108,7 +108,7 @@ Each report module separates its screen behavior, data shape, and local draft st
 | Module | What it does |
 | --- | --- |
 | `src/modules/event-report/` | Project/event report form, live document preview, photos and letterhead, AI generation, report data model, and browser draft storage. |
-| `src/modules/minutes/` | Meeting details, attendance, agendas, discussions, signatures, inline preview editing, validation, printing, and local draft storage. |
+| `src/modules/minutes/` | Meeting details, attendance and guest lists, agendas, discussions, signatures, validation, printing, and local draft storage. |
 | `src/modules/treasurer-reports/` | Treasurer report editor, financial calculations and report data, live preview, signatures, and local draft storage. |
 | `src/modules/director-report/` | Director report editor, report data, live preview, signatures, and local draft storage. |
 | `src/modules/ordinal-date.ts` | Shared safe DOM formatter for dates with superscript ordinal suffixes. |
@@ -142,35 +142,7 @@ public/                PWA assets and service worker
 
 ## Privacy and project contributions
 
-Drafts, photos, and letterhead are stored in the browser on the current device; they are not synced or backed up. Project data is sent to the AI Worker only when you choose AI report generation, and a report PDF is sent to Google only when you choose **Save to Google Drive**. Never put Cloudflare credentials or Google client secrets in frontend code or commit them to the repository.
-
-## Save reports to Google Drive
-
-Each report workspace can create a PDF in the browser and upload it directly to the signed-in user's Drive. The user must approve Google access; BoardKit requests only the `drive.file` permission, does not store access tokens, and does not need a backend or Google client secret. The PDF is rendered from the A4 preview to preserve its appearance.
-
-To enable the feature:
-
-1. In the [Google Cloud Console](https://console.cloud.google.com/), create or select a project and enable the **Google Drive API**.
-2. Configure the OAuth consent screen in **Google Auth Platform**. Choose **External** if club members use personal Google accounts. While the app is in testing mode, add each test account to the test-user list.
-3. Create an OAuth client under **Clients** with application type **Web application**. Add these authorized JavaScript origins:
-
-   ```text
-   https://rivankhatiwada.github.io
-   http://localhost:4321
-   ```
-
-   No redirect URI is needed; sign-in uses Google's popup flow. Copy the **client ID** only. The client secret is not used.
-
-4. For the live site, open the repository's **Settings → Secrets and variables → Actions → Variables**, create `PUBLIC_GOOGLE_CLIENT_ID`, and set its value to the OAuth client ID. The Pages workflow injects this public ID during the build.
-5. For local development, set `PUBLIC_GOOGLE_CLIENT_ID` in `.env`:
-
-   ```sh
-   PUBLIC_GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
-   ```
-
-   Restart the dev server after changing `.env`. Rebuild/deploy the Pages site after adding or changing the GitHub variable.
-
-The Drive API is generally free within its published quotas; uploads use the signed-in user's Drive storage. To make the feature available beyond the accounts listed as test users, publish the OAuth app and complete any Google verification requested for its configuration.
+Drafts, photos, and letterhead are stored in the browser on the current device; they are not synced or backed up. Project data is sent to the AI Worker only when you choose AI report generation. Never put Cloudflare credentials in frontend code or commit them to the repository.
 
 Bug reports and pull requests are welcome. Keep changes focused, preserve the local-first behavior, and document user-visible changes.
 
