@@ -136,10 +136,8 @@ if (form) {
     const list = section.querySelector<HTMLOListElement>("ol");
     if (!list) return addBlock(body, section);
 
-    const prefix = Array.from(section.children).filter((child) => child !== list);
     const makeContinuation = (start: number): { section: HTMLElement; list: HTMLOListElement } => {
       const continuedSection = section.cloneNode(false) as HTMLElement;
-      prefix.forEach((child) => continuedSection.append(child.cloneNode(true)));
       const continuedList = list.cloneNode(false) as HTMLOListElement;
       continuedList.start = start;
       continuedSection.append(continuedList);
@@ -147,7 +145,6 @@ if (form) {
     };
 
     let currentSection = section.cloneNode(false) as HTMLElement;
-    prefix.forEach((child) => currentSection.append(child.cloneNode(true)));
     let currentList = list.cloneNode(false) as HTMLOListElement;
     currentSection.append(currentList);
     body.append(currentSection);
