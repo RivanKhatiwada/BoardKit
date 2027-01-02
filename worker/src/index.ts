@@ -51,6 +51,17 @@ interface GeneratedReport {
   projectSummary: string[];
 }
 
+interface LegacyReportFields {
+  summary: string;
+  projectSections: {
+    objectives: string;
+    methodology: string;
+    implementation: string;
+    challenges: string;
+    outcomes: string;
+  };
+}
+
 const WINDOW_SECONDS = 900;
 const REQUEST_LIMIT = 20;
 const MAX_BODY_BYTES = 16_000;
@@ -349,7 +360,17 @@ export default {
       if (!generated) {
         return json({ error: { code: "invalid_ai_response", message: "The AI response was not a valid report." } }, 502, headers);
       }
-      return json(generated, 200, headers);
+      const legacyFields: LegacyReportFields = {
+        summary: generated.projectSummary.join("\n\n"),
+        projectSections: {
+          objectives: "",
+          methodology: "",
+          implementation: "",
+          challenges: "",
+          outcomes: "",
+        },
+      };
+      return json({ ...generated, ...legacyFields }, 200, headers);
     } catch (error) {
       console.error("BoardKit AI generate failed:", error);
       const detail = error instanceof Error ? error.message : "Could not generate this report right now.";
