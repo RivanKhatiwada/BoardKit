@@ -13,6 +13,8 @@ BoardKit helps club teams turn project notes into a formal report. Add event det
 - Add guests, feedback, a club letterhead, and event photos.
 - Save drafts locally in your browser and print or export reports to PDF.
 - Install BoardKit as a progressive web app and use its cached app shell offline.
+- In Meeting Minutes, choose meeting time from a time picker and paste a numbered or bulleted attendance list to fill member names and update the present count.
+- Treasurer, Director, and Meeting Minutes reports include side-by-side submission and approval signatures; report dates display ordinal suffixes as superscripts.
 
 > **Live site:** This repository is published as a GitHub Pages project site at [`rivankhatiwada.github.io/BoardKit/`](https://rivankhatiwada.github.io/BoardKit/).
 

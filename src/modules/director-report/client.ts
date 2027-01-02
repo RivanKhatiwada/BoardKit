@@ -8,6 +8,7 @@ import {
   type SignatureData,
   type SignatureMode,
 } from "./model";
+import { ordinalDate } from "../ordinal-date";
 import { clearDirectorDraft, loadDirectorDraft, saveDirectorDraft } from "./storage";
 
 const A4_WIDTH_PX = 793.7;
@@ -70,16 +71,6 @@ if (form) {
       ? (nameEl.dataset.customLabel || "Custom letterhead")
       : "Interact Club of Devbhumi (default)";
     reset.hidden = !isCustom;
-  }
-
-  function formatDate(iso: string): string {
-    if (!iso) return "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
-    const [y, m, d] = iso.split("-").map(Number);
-    if (!y || !m || !d) return iso;
-    const suffix = d % 100 >= 11 && d % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[d % 10] ?? "th");
-    const month = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
-    return `${month} ${d}${suffix}, ${y}`;
   }
 
   function formatItrName(name: string): string {
@@ -312,7 +303,8 @@ if (form) {
       const tdName = document.createElement("td");
       tdName.textContent = rowData.name || "—";
       const tdDate = document.createElement("td");
-      tdDate.textContent = formatDate(rowData.date) || "—";
+      if (rowData.date) tdDate.append(ordinalDate(rowData.date, { month: "short" }));
+      else tdDate.textContent = "—";
       const tdChair = document.createElement("td");
       tdChair.textContent = rowData.chair || "—";
       tr.append(tdName, tdDate, tdChair);

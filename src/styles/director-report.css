@@ -422,7 +422,7 @@ summary.d-section-title::after {
   padding-top: 14pt;
 }
 .dr-sig-col { text-align: left; }
-.dr-sig-heading { margin: 0 0 3pt; font-size: 10pt; font-weight: 600; }
+.dr-sig-heading { margin: 0 0 3pt; font-size: 10pt; font-weight: 700; }
 .dr-sig-visual {
   display: flex;
   align-items: flex-end;

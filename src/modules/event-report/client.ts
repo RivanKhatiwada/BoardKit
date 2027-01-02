@@ -9,6 +9,7 @@ import {
   type EventState,
   type Guest,
 } from "./model";
+import { ordinalDate } from "../ordinal-date";
 import { deleteDraft, loadDraft, saveDraft } from "./storage";
 
 const A4_WIDTH_PX = 793.7;
@@ -365,15 +366,6 @@ if (form) {
     return body;
   }
 
-  function dateWithOrdinal(isoDate: string): string {
-    if (!isoDate) return "";
-    const [year, month, day] = isoDate.split("-").map(Number);
-    if (!year || !month || !day) return "";
-    const suffix = day % 100 >= 11 && day % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[day % 10] ?? "th");
-    const monthName = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1)));
-    return `${monthName} ${day}${suffix}, ${year}`;
-  }
-
   function renderPreview(): void {
     pages.replaceChildren();
     letterheadInput.required = false;
@@ -396,7 +388,8 @@ if (form) {
     const dateValue = document.createElement("button");
     dateValue.type = "button";
     dateValue.className = "metadata-value metadata-date-trigger";
-    dateValue.textContent = dateWithOrdinal(draft.date) || "Select date";
+    if (draft.date) dateValue.append(ordinalDate(draft.date, { month: "long" }));
+    else dateValue.textContent = "Select date";
     dateValue.classList.toggle("is-placeholder", !draft.date);
     dateValue.setAttribute("aria-label", "Change event date");
     dateValue.addEventListener("click", () => {

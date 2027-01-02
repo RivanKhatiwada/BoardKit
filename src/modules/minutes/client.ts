@@ -6,6 +6,7 @@ import {
   type SignatureData,
   type SignatureMode,
 } from "./model";
+import { ordinalDate } from "../ordinal-date";
 import { clearMinutesDraft, loadMinutesDraft, saveMinutesDraft } from "./storage";
 
 const A4_WIDTH_PX = 793.7;
@@ -53,13 +54,31 @@ if (form) {
     }, 300);
   }
 
-  function formatDate(iso: string): string {
-    if (!iso) return "";
-    const [y, m, d] = iso.split("-").map(Number);
-    if (!y || !m || !d) return iso;
-    const suffix = d % 100 >= 11 && d % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[d % 10] ?? "th");
-    const month = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
-    return `${d}${suffix} ${month}, ${y}`;
+  function formatTime(value: string): string {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+    if (!match) return value;
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (hour > 23 || minute > 59) return value;
+    return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
+  }
+
+  function normalizeTime(value: string): string {
+    const timeValue = /^(\d{1,2}):(\d{2})$/.exec(value);
+    if (timeValue) {
+      const hour = Number(timeValue[1]);
+      return hour <= 23 && Number(timeValue[2]) <= 59
+        ? `${String(hour).padStart(2, "0")}:${timeValue[2]}`
+        : "";
+    }
+
+    const legacyValue = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i.exec(value.trim());
+    if (!legacyValue) return "";
+    const hour = Number(legacyValue[1]);
+    const minute = Number(legacyValue[2] ?? "0");
+    if (hour < 1 || hour > 12 || minute > 59) return "";
+    const hour24 = (hour % 12) + (legacyValue[3].toUpperCase() === "PM" ? 12 : 0);
+    return `${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
   }
 
   function formatItrName(name: string): string {
@@ -140,7 +159,7 @@ if (form) {
     draft.meetingType = field<HTMLSelectElement>("meetingType").value as MeetingType;
     draft.meetingNumber = field<HTMLInputElement>("meetingNumber").value.trim();
     draft.date = field<HTMLInputElement>("date").value;
-    draft.time = field<HTMLInputElement>("time").value.trim();
+    draft.time = field<HTMLInputElement>("time").value;
     draft.venue = field<HTMLInputElement>("venue").value.trim();
     draft.presentCount = field<HTMLInputElement>("presentCount").value.trim();
     draft.absentCount = field<HTMLInputElement>("absentCount").value.trim();
@@ -228,13 +247,15 @@ if (form) {
     const meta = document.createElement("section");
     meta.className = "doc-meta";
     const rows: Array<[string, string]> = [
-      ["Date:", formatDate(draft.date) || "________________"],
-      ["Time:", draft.time || "________________"],
+      ["Date:", draft.date || "________________"],
+      ["Time:", formatTime(draft.time) || "________________"],
       ["Venue:", draft.venue || "________________"],
     ];
     for (const [label, val] of rows) {
       const p = document.createElement("p");
-      p.textContent = `${label} ${val}`;
+      p.append(document.createTextNode(`${label} `));
+      if (label === "Date:" && draft.date) p.append(ordinalDate(draft.date, { month: "long", dayFirst: true }));
+      else p.append(document.createTextNode(val));
       meta.append(p);
     }
     doc.append(meta);
@@ -317,7 +338,7 @@ if (form) {
     secCol.className = "doc-sig-col";
     const secTop = document.createElement("p");
     secTop.className = "doc-sig-heading";
-    secTop.textContent = "Minutes Submitted By:";
+    secTop.textContent = "Submitted by:";
     secCol.append(secTop, renderSignatureVisual(draft.secretarySignature, "Secretary"));
     const secLine = document.createElement("div");
     secLine.className = "doc-sig-line";
@@ -336,7 +357,7 @@ if (form) {
     appCol.className = "doc-sig-col";
     const appTop = document.createElement("p");
     appTop.className = "doc-sig-heading";
-    appTop.textContent = "Minutes Approved By:";
+    appTop.textContent = "Approved by:";
     appCol.append(appTop, renderSignatureVisual(draft.approverSignature, draft.presidentAbsent ? "Chair" : "President"));
     const appLine = document.createElement("div");
     appLine.className = "doc-sig-line";
@@ -546,6 +567,38 @@ if (form) {
     renderPreview();
     scheduleSave();
   });
+  const memberListDialog = byId<HTMLDialogElement>("member-list-dialog");
+  const memberListInput = byId<HTMLTextAreaElement>("member-list-input");
+  byId("paste-members").addEventListener("click", () => {
+    memberListInput.value = "";
+    byId("member-list-status").textContent = "";
+    memberListDialog.showModal();
+    memberListInput.focus();
+  });
+  byId("cancel-paste-members").addEventListener("click", () => memberListDialog.close());
+  byId("import-paste-members").addEventListener("click", () => {
+    const names = memberListInput.value
+      .split(/\r?\n/)
+      .map((line) => line
+        .trim()
+        .replace(/^(?:(?:#?\d+\s*[.):\]-]|\(\d+\))[ \t]*|[•*–—-][ \t]*)+/, "")
+        .trim())
+      .filter(Boolean);
+
+    if (!names.length) {
+      byId("member-list-status").textContent = "Paste one member name per line.";
+      memberListInput.focus();
+      return;
+    }
+
+    draft.presentMembers = names;
+    draft.presentCount = String(names.length);
+    field<HTMLInputElement>("presentCount").value = draft.presentCount;
+    drawAllLists();
+    renderPreview();
+    scheduleSave();
+    memberListDialog.close();
+  });
   byId("add-agenda").addEventListener("click", () => {
     draft.agendas.push("");
     drawAllLists();
@@ -594,6 +647,7 @@ if (form) {
     field<HTMLSelectElement>("meetingType").value = draft.meetingType;
     field<HTMLInputElement>("meetingNumber").value = draft.meetingNumber;
     field<HTMLInputElement>("date").value = draft.date;
+    draft.time = normalizeTime(draft.time);
     field<HTMLInputElement>("time").value = draft.time;
     field<HTMLInputElement>("venue").value = draft.venue;
     field<HTMLInputElement>("presentCount").value = draft.presentCount;

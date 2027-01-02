@@ -60,7 +60,8 @@ const base = import.meta.env.BASE_URL.endsWith("/")
                 </label>
                 <label class="m-field">
                   <span>Time <b>*</b></span>
-                  <input name="time" maxlength="60" placeholder="e.g. 4:00 PM" />
+                  <input name="time" type="time" />
+                  <small class="m-hint">Choose a time; it will appear with AM/PM.</small>
                   <small class="m-error" data-error="time"></small>
                 </label>
                 <label class="m-field m-span-2">
@@ -74,13 +75,26 @@ const base = import.meta.env.BASE_URL.endsWith("/")
             <details class="m-card" open>
               <summary class="m-section-title">
                 <span class="m-step">02</span>
-                <div><h2>Attendence</h2><p>Present members list and summary counts.</p></div>
+                <div><h2>Attendance</h2><p>Present members list and summary counts.</p></div>
               </summary>
               <div class="m-list-header">
                 <span class="m-list-label">Present members <b>*</b></span>
-                <button type="button" class="text-btn" id="add-member">＋ Add member</button>
+                <div class="m-list-actions">
+                  <button type="button" class="text-btn" id="paste-members">Paste a list</button>
+                  <button type="button" class="text-btn" id="add-member">＋ Add member</button>
+                </div>
               </div>
               <div class="m-rows" id="member-rows"></div>
+              <dialog class="m-paste-dialog" id="member-list-dialog" aria-labelledby="member-list-title">
+                <h3 id="member-list-title">Paste present members</h3>
+                <p>Paste one name per line. Numbering and bullets will be removed.</p>
+                <textarea id="member-list-input" rows="8" aria-label="Pasted member names" placeholder={"1. Itr. Alex Smith - Secretary\n2. Itr. Jamie Lee - Treasurer"}></textarea>
+                <small class="m-hint" id="member-list-status" role="status"></small>
+                <div class="m-paste-actions">
+                  <button type="button" class="text-btn" id="cancel-paste-members">Cancel</button>
+                  <button type="button" class="m-paste-submit" id="import-paste-members">Add members</button>
+                </div>
+              </dialog>
               <small class="m-error" data-error="presentMembers"></small>
               <div class="m-grid" style="margin-top: 10px;">
                 <label class="m-field">
