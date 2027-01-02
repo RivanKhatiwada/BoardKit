@@ -8,7 +8,7 @@ BoardKit helps club teams turn project notes into a formal report. Add event det
 
 ## What you can do
 
-- Draft a structured report with an **Introduction**, **Summary**, and project sections for objectives, methodology, implementation, challenges, and outcomes.
+- Generate a formal report with a **4–6 sentence Introduction** and a **three-paragraph Summary**.
 - Edit report text directly in the live A4 preview.
 - Add guests, feedback, a club letterhead, and event photos.
 - Save drafts locally in your browser and print or export reports to PDF.
@@ -32,11 +32,13 @@ Open the local URL printed by Astro, usually `http://localhost:4321`. The exampl
 
 ## AI report generation
 
-The optional Cloudflare Worker generates reports using the project details you provide. Your report stays in local browser storage unless you explicitly choose **Generate with AI**. When you generate a report, the form data is sent to the Worker for processing. AI wording can be inaccurate, so review names, dates, locations, and generated claims before sharing.
+The optional Cloudflare Worker generates reports using the project details you provide. Each report has an Introduction of 4–6 sentences followed by a Summary of three paragraphs, each 5–6 sentences. The AI silently corrects spelling and grammar and can describe broadly recognized benefits of the activity, without inventing event-specific details. Themes and sponsors appear only briefly in the Summary.
+
+Your report stays in local browser storage unless you explicitly choose **Generate with AI**. When you generate a report, the form data is sent to the Worker for processing. AI wording can be inaccurate, so review names, dates, locations, and generated claims before sharing.
 
 **Live API endpoint:** `https://boardkit-ai.rivankhatiwada.workers.dev/api/generate`
 
-The endpoint accepts `POST` requests with JSON. The `eventTitle`, `date` (`YYYY-MM-DD`), `venue`, and `whatHow` fields are required. The Worker also checks the request origin, validates input, and applies a per-IP rate limit. AI usage may incur Cloudflare charges.
+The endpoint accepts `POST` requests with JSON. The `eventTitle`, `date` (`YYYY-MM-DD`), `venue`, and `whatHow` fields are required. The Worker uses Cloudflare Workers AI's Gemma 4 26B-A4B model (a mixture-of-experts model with 4B active parameters), checks request origins, validates input, and applies a per-IP rate limit. AI usage may incur Cloudflare charges.
 
 ### Deploy your own Worker
 

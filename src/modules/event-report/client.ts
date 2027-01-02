@@ -46,7 +46,7 @@ if (form) {
       sponsors: [...draft.sponsors],
       guests: draft.guests.map((guest) => ({ ...guest })),
       introduction: [...draft.introduction],
-      projectSections: { ...draft.projectSections },
+      projectSummary: [...draft.projectSummary],
       photos: [...draft.photos],
       feedback: [...draft.feedback],
       headings: { ...draft.headings },
@@ -259,8 +259,7 @@ if (form) {
       whatHow: field<HTMLTextAreaElement>("whatHow").value.trim(),
       outcome: field<HTMLTextAreaElement>("outcome").value.trim(),
       introduction: draft.introduction,
-      summary: draft.summary,
-      projectSections: { ...draft.projectSections },
+      projectSummary: draft.projectSummary,
       feedback,
       photos: draft.photos,
       headings: {
@@ -474,25 +473,8 @@ if (form) {
     const summaryHeading = editable(document.createElement("h3"), "headings.summary", draft.headings.summary, "Summary heading");
     summaryHeading.className = "report-section-heading";
     body = addBlock(body, summaryHeading);
-    const summary = editable(document.createElement("p"), "summary", draft.summary, "Summary");
-    summary.className = "report-copy";
-    body = addBlock(body, summary);
-
-    const projectSectionLabels: Array<[keyof EventReport["projectSections"], string]> = [
-      ["objectives", "Project Objectives"],
-      ["methodology", "Methodology"],
-      ["implementation", "Implementation"],
-      ["challenges", "Challenges"],
-      ["outcomes", "Outcomes"],
-    ];
-    projectSectionLabels.forEach(([key, label]) => {
-      const sectionText = draft.projectSections[key];
-      if (!sectionText.trim()) return;
-      const heading = document.createElement("h3");
-      heading.className = "report-section-heading";
-      heading.textContent = label;
-      body = addBlock(body, heading);
-      const paragraph = editable(document.createElement("p"), `projectSections.${key}`, sectionText, `${label} section`);
+    draft.projectSummary.forEach((paragraphText, index) => {
+      const paragraph = editable(document.createElement("p"), `projectSummary.${index}`, paragraphText, `Summary paragraph ${index + 1}`);
       paragraph.className = "report-copy";
       body = addBlock(body, paragraph);
     });
@@ -588,7 +570,7 @@ if (form) {
     }
     const [collection, rawIndex, property] = dataField.split(".");
     const index = Number(rawIndex);
-    if (collection === "introduction" || collection === "projectSections" || dataField === "summary") return;
+    if (collection === "introduction" || collection === "projectSummary") return;
     if (collection === "sponsors") {
       const inputs = byId<HTMLDivElement>("sponsor-rows").querySelectorAll<HTMLInputElement>("input");
       if (inputs[index]) inputs[index].value = text;
@@ -606,9 +588,7 @@ if (form) {
     const [collection, rawIndex, property] = dataField.split(".");
     const index = Number(rawIndex);
     if (collection === "introduction") draft.introduction[index] = text;
-    else if (collection === "projectSections" && rawIndex in draft.projectSections) {
-      draft.projectSections[rawIndex as keyof EventReport["projectSections"]] = text;
-    } else if (dataField === "summary") draft.summary = text;
+    else if (collection === "projectSummary") draft.projectSummary[index] = text;
     else if (collection === "sponsors") draft.sponsors[index] = text;
     else if (collection === "guests" && property && draft.guests[index]) draft.guests[index][property as keyof Guest] = text;
     else if (collection === "feedback") draft.feedback[index] = text;
@@ -647,12 +627,18 @@ if (form) {
     const introduction = Array.isArray(source.introduction)
       ? source.introduction.filter((item): item is string => typeof item === "string")
       : typeof source.introduction === "string" ? source.introduction.split(/\n+/).slice(0, 6) : [];
-    const legacySummary = Array.isArray(source.projectSummary)
+    const projectSummary = Array.isArray(source.projectSummary)
       ? source.projectSummary.filter((item): item is string => typeof item === "string").slice(0, 3)
       : [];
     const sourceProjectSections = source.projectSections && typeof source.projectSections === "object" && !Array.isArray(source.projectSections)
-      ? source.projectSections as Partial<EventReport["projectSections"]>
+      ? source.projectSections as Record<string, unknown>
       : {};
+    const legacySectionParagraphs = [
+      [sourceProjectSections.objectives, sourceProjectSections.methodology],
+      [sourceProjectSections.implementation, sourceProjectSections.challenges],
+      [sourceProjectSections.outcomes],
+    ].map((parts) => parts.filter((part): part is string => typeof part === "string" && Boolean(part.trim())).join(" "));
+    const oldSummary = typeof source.summary === "string" ? source.summary.trim() : "";
     const headings = source.headings && typeof source.headings === "object"
       ? source.headings as Partial<EventReport["headings"]>
       : {};
@@ -685,15 +671,12 @@ if (form) {
       theme: typeof source.theme === "string" ? source.theme : "",
       whatHow: typeof source.whatHow === "string" ? source.whatHow : "",
       outcome: typeof source.outcome === "string" ? source.outcome : "",
-      introduction: Array.from({ length: Math.min(6, Math.max(5, introduction.length)) }, (_, index) => introduction[index] ?? ""),
-      summary: typeof source.summary === "string" ? source.summary : "",
-      projectSections: {
-        objectives: sourceProjectSections.objectives ?? "",
-        methodology: sourceProjectSections.methodology ?? legacySummary[0] ?? "",
-        implementation: sourceProjectSections.implementation ?? legacySummary[1] ?? "",
-        challenges: sourceProjectSections.challenges ?? "",
-        outcomes: sourceProjectSections.outcomes ?? legacySummary[2] ?? "",
-      },
+      introduction: Array.from({ length: Math.min(6, Math.max(4, introduction.length)) }, (_, index) => introduction[index] ?? ""),
+      projectSummary: Array.from({ length: 3 }, (_, index) => (
+        projectSummary[index]
+        ?? (index === 0 && oldSummary ? oldSummary : legacySectionParagraphs[index])
+        ?? ""
+      )),
       photos: Array.isArray(source.photos) ? source.photos.filter((item): item is string => typeof item === "string") : [],
       feedback: Array.isArray(source.feedback)
         ? source.feedback.filter((item): item is string => typeof item === "string")
@@ -965,32 +948,20 @@ if (form) {
         !result
         || typeof result !== "object"
         || !("introduction" in result)
-        || !("summary" in result)
-        || !("projectSections" in result)
+        || !("projectSummary" in result)
         || !Array.isArray(result.introduction)
+        || result.introduction.length < 4
+        || result.introduction.length > 6
         || !result.introduction.every((item) => typeof item === "string")
-        || typeof result.summary !== "string"
-        || !result.projectSections
-        || typeof result.projectSections !== "object"
-        || !("objectives" in result.projectSections)
-        || !("methodology" in result.projectSections)
-        || !("implementation" in result.projectSections)
-        || !("challenges" in result.projectSections)
-        || !("outcomes" in result.projectSections)
-        || !Object.values(result.projectSections).every((item) => typeof item === "string")
+        || !Array.isArray(result.projectSummary)
+        || result.projectSummary.length !== 3
+        || !result.projectSummary.every((item) => typeof item === "string")
       ) {
         throw new Error("The AI service returned an invalid report.");
       }
 
       draft.introduction = (result.introduction as string[]).slice(0, 6);
-      draft.summary = result.summary;
-      draft.projectSections = {
-        objectives: result.projectSections.objectives as string,
-        methodology: result.projectSections.methodology as string,
-        implementation: result.projectSections.implementation as string,
-        challenges: result.projectSections.challenges as string,
-        outcomes: result.projectSections.outcomes as string,
-      };
+      draft.projectSummary = (result.projectSummary as string[]).slice(0, 3);
       renderPreview();
       scheduleSave();
       aiMessage.textContent = "Report generated with AI. Click any text inside the A4 preview to edit.";

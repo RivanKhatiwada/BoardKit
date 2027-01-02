@@ -51,14 +51,6 @@ export interface ReportHeadings {
   feedback: string;
 }
 
-export interface ProjectSections {
-  objectives: string;
-  methodology: string;
-  implementation: string;
-  challenges: string;
-  outcomes: string;
-}
-
 export interface EventReport {
   letterhead: {
     mode: "preset" | "custom";
@@ -82,8 +74,7 @@ export interface EventReport {
   whatHow: string;
   outcome: string;
   introduction: string[];
-  summary: string;
-  projectSections: ProjectSections;
+  projectSummary: string[];
   photos: string[];
   feedback: string[];
   headings: ReportHeadings;
@@ -112,14 +103,7 @@ export const emptyReport = (): EventReport => ({
   whatHow: "",
   outcome: "",
   introduction: ["", "", "", "", ""],
-  summary: "",
-  projectSections: {
-    objectives: "",
-    methodology: "",
-    implementation: "",
-    challenges: "",
-    outcomes: "",
-  },
+  projectSummary: ["", "", ""],
   photos: [],
   feedback: [],
   headings: {

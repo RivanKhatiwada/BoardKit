@@ -1,6 +1,7 @@
 interface AIResult {
   response?: unknown;
-  choices?: Array<{ message?: { content?: unknown } }>;
+  choices?: Array<{ finish_reason?: unknown; message?: { content?: unknown; [key: string]: unknown }; [key: string]: unknown }>;
+  usage?: { completion_tokens?: number };
 }
 
 interface AI {
@@ -10,6 +11,8 @@ interface AI {
       messages: Array<{ role: "system" | "user"; content: string }>;
       max_tokens?: number;
       temperature?: number;
+      response_format?: { type: "json_object" };
+      chat_template_kwargs?: { enable_thinking: boolean };
     },
   ): Promise<AIResult>;
 }
@@ -43,24 +46,15 @@ interface ReportInput {
   feedback?: string;
 }
 
-interface ProjectSections {
-  objectives: string;
-  methodology: string;
-  implementation: string;
-  challenges: string;
-  outcomes: string;
-}
-
 interface GeneratedReport {
   introduction: string[];
-  summary: string;
-  projectSections: ProjectSections;
+  projectSummary: string[];
 }
 
 const WINDOW_SECONDS = 900;
 const REQUEST_LIMIT = 20;
 const MAX_BODY_BYTES = 16_000;
-const MAX_OUTPUT_TOKENS = 1_200;
+const MAX_OUTPUT_TOKENS = 1_400;
 
 function json(body: unknown, status: number, headers: HeadersInit = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -80,6 +74,57 @@ function corsHeaders(origin: string, allowed: boolean): HeadersInit {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function sentences(text: string): string[] {
+  return text.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g)?.map((sentence) => sentence.trim()).filter(Boolean) ?? [];
+}
+
+function aiOutput(result: AIResult): unknown {
+  return result.response === undefined || result.response === null || result.response === ""
+    ? result.choices?.[0]?.message?.content
+    : result.response;
+}
+
+function stringItems(value: unknown): string[] {
+  if (typeof value === "string") return sentences(value);
+  if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) return [];
+  return value.flatMap((item) => sentences(item));
+}
+
+function summaryParagraphs(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    if (value.length === 3 && value.every((paragraph) => (
+      Array.isArray(paragraph) && paragraph.length >= 5 && paragraph.length <= 6
+      && paragraph.every((sentence) => typeof sentence === "string" && sentences(sentence).length === 1)
+    ))) {
+      return value.map((paragraph) => (paragraph as string[]).map((sentence) => sentence.trim()).join(" "));
+    }
+    if (value.every((sentence) => typeof sentence === "string")) {
+      const summarySentences = value.flatMap((sentence) => sentences(sentence));
+      if (summarySentences.length === 15) {
+        return [0, 1, 2].map((paragraph) => summarySentences.slice(paragraph * 5, paragraph * 5 + 5).join(" "));
+      }
+      const paragraphs = value.map((paragraph) => paragraph.trim()).filter(Boolean);
+      if (paragraphs.length === 3) return paragraphs;
+      return [];
+    }
+    return [];
+  }
+  if (typeof value !== "string") return [];
+  const paragraphs = value.split(/\n{1,}/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  if (paragraphs.length === 3) return paragraphs;
+  const summarySentences = paragraphs.flatMap(sentences);
+  if (summarySentences.length < 15 || summarySentences.length > 18) return [];
+  const result: string[] = [];
+  let cursor = 0;
+  for (let paragraphIndex = 0; paragraphIndex < 3; paragraphIndex += 1) {
+    const remaining = summarySentences.length - cursor;
+    const count = Math.min(6, Math.max(5, remaining - (2 - paragraphIndex) * 5));
+    result.push(summarySentences.slice(cursor, cursor + count).join(" "));
+    cursor += count;
+  }
+  return result;
 }
 
 function validInput(value: unknown): value is ReportInput {
@@ -169,58 +214,36 @@ function parseGeneratedResponse(raw: unknown, input: ReportInput): GeneratedRepo
   }
   if (!isRecord(candidate)) return null;
 
+  const introduction = stringItems(candidate.introduction);
+  const projectSummary = summaryParagraphs(candidate.summarySentences ?? candidate.projectSummary ?? candidate.summary);
   if (
-    !Array.isArray(candidate.introduction)
-    || candidate.introduction.length < 3
-    || candidate.introduction.length > 6
-    || !candidate.introduction.every((sentence) => typeof sentence === "string" && Boolean(sentence.trim()))
-    || typeof candidate.summary !== "string"
-    || !candidate.summary.trim()
-    || !isRecord(candidate.projectSections)
-  ) return null;
-
-  const sectionValues = candidate.projectSections;
-  const sectionKeys: Array<keyof ProjectSections> = ["objectives", "methodology", "implementation", "challenges", "outcomes"];
-  if (sectionKeys.some((key) => typeof sectionValues[key] !== "string")) return null;
-  const projectSections: ProjectSections = {
-    objectives: (sectionValues.objectives as string).trim(),
-    methodology: (sectionValues.methodology as string).trim(),
-    implementation: (sectionValues.implementation as string).trim(),
-    challenges: (sectionValues.challenges as string).trim(),
-    outcomes: (sectionValues.outcomes as string).trim(),
-  };
+    introduction.length < 4
+    || introduction.length > 6
+    || projectSummary.length !== 3
+    || !projectSummary.every((paragraph) => sentences(paragraph).length >= 5 && sentences(paragraph).length <= 6)
+  ) {
+    console.error("AI report format mismatch:", {
+      keys: Object.keys(candidate),
+      introductionSentences: introduction.length,
+      summaryParagraphs: projectSummary.length,
+      summarySentenceCounts: projectSummary.map((paragraph) => sentences(paragraph).length),
+    });
+    return null;
+  }
 
   const restrictedTerms = [input.theme, input.sponsors, input.areaOfFocus === "None" ? "" : input.areaOfFocus]
     .flatMap((value) => value?.split(",") ?? [])
     .map((value) => value.trim().toLowerCase())
-    .filter(Boolean);
-  const removeRestrictedSentences = (text: string): string => (text.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g) ?? [text])
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => (
-      !/\b(sponsors?|sponsored|theme|area of focus)\b/i.test(sentence)
-      && !restrictedTerms.some((term) => sentence.toLowerCase().includes(term))
-    ))
-    .join(" ")
-    .trim();
-  const introduction = candidate.introduction
-    .map((sentence) => removeRestrictedSentences(sentence as string))
-    .filter(Boolean);
-  if (!introduction.length) return null;
+    .filter((value) => value.length > 2);
+  const refersToThemeOrSponsor = (sentence: string): boolean => (
+    /\b(sponsors?|sponsored|theme|area of focus)\b/i.test(sentence)
+    || restrictedTerms.some((term) => sentence.toLowerCase().includes(term))
+  );
+  const introductionMentions = introduction.some((sentence) => refersToThemeOrSponsor(sentence));
+  const summaryMentions = projectSummary.flatMap(sentences).filter(refersToThemeOrSponsor).length;
+  if (introductionMentions || summaryMentions > 2) return null;
 
-  return {
-    introduction,
-    summary: candidate.summary.trim(),
-    projectSections: {
-      ...projectSections,
-      implementation: removeRestrictedSentences(projectSections.implementation),
-      methodology: removeRestrictedSentences(projectSections.methodology),
-      objectives: removeRestrictedSentences(projectSections.objectives),
-      challenges: removeRestrictedSentences(projectSections.challenges),
-      outcomes: input.outcome?.trim() || input.feedback?.trim()
-        ? removeRestrictedSentences(projectSections.outcomes)
-        : "",
-    },
-  };
+  return { introduction, projectSummary };
 }
 
 export default {
@@ -272,38 +295,57 @@ export default {
 
     const input: ReportInput = payload;
     const prompt = [
-      "Write a concise, formal project report using only facts explicitly stated in the project data below. Do not assume, infer, embellish, or invent details, results, feedback, participant groupings, tools, challenges, or impact.",
-      "Silently correct typos, grammar, and inconsistent capitalization. Preserve supplied names and facts accurately.",
-      "Return these report sections:",
-      "- introduction: 3 to 5 complete sentences stating the project's context, objectives, and how it was conducted. Never mention themes, sponsors, or areas of focus here.",
-      "- summary: 1 or 2 concise sentences. Briefly mention provided themes, sponsors, and areas of focus here only; do not include them in any other section. Ignore blank or \"None\" values.",
-      "- projectSections.objectives: objectives only when stated or clearly described in the data; otherwise return an empty string.",
-      "- projectSections.methodology: describe only the supplied approach or process; otherwise return an empty string.",
-      "- projectSections.implementation: include only concrete steps, activities, and tools or technologies actually named in the input; otherwise return an empty string.",
-      "- projectSections.challenges: include only challenges explicitly described in the input; otherwise return an empty string.",
-      "- projectSections.outcomes: include only results explicitly stated in the input; otherwise return an empty string.",
-      "Keep the report focused on what was done and how. Do not mention themes, sponsors, or areas of focus in projectSections. Do not add generic claims to fill space. Repeat a supported fact if needed for a coherent introduction rather than adding a new fact.",
-      "Return ONLY a raw JSON object with keys \"introduction\" (array of 3-5 strings), \"summary\" (string), and \"projectSections\" (object with string keys \"objectives\", \"methodology\", \"implementation\", \"challenges\", and \"outcomes\"). Every section value is a string; use an empty string when the input does not support that section. No markdown fences or extra commentary.",
+      "Write a formal, polished club project report from the user-provided data. Silently correct spelling mistakes, typos, grammar, and inconsistent capitalization throughout; for example, interpret \"RANDAM\" as \"random\". Preserve proper names and supplied facts accurately.",
+      "The report body has exactly two sections:",
+      "1. introduction: an array of 4 to 6 complete, well-written sentences. Introduce the project, its purpose, and what was done. Do not mention themes, sponsors, or areas of focus here.",
+      "2. Summary: write exactly 15 distinct complete sentences. The first 5 sentences form paragraph 1, presenting the project context and objectives. The next 5 sentences form paragraph 2, explaining the actual activities and how they were carried out. The final 5 sentences form paragraph 3, describing the significance and outcomes of the work.",
+      "Keep the writing natural, cohesive, and strictly formal, like a clear club project report, not a scientific paper. Do not add headings such as Methodology, Implementation, or Challenges; do not use lists.",
+      "Be generative about broadly recognized benefits that reasonably follow from the kind of activity described, even if the user did not list them. For example, a sports activity can promote fitness, teamwork, cooperation, discipline, and fellowship; an educational visit can broaden understanding and provide practical exposure. Describe these as general or potential benefits, not as specific results that the user did not report.",
+      "Never invent event-specific details such as activities, speakers, participant numbers, materials, conversations, achievements, or measured outcomes. If notes are sparse, develop the purpose and general value of the described activity without pretending unprovided details happened. Avoid empty filler and repetitive sentences.",
+      "Mention a provided theme, sponsor, or area of focus only briefly in the Summary, in no more than 1 or 2 sentences total. Omit blank fields and the value \"None\".",
+      "Before responding, count the sentences: introduction must have 4-6, and the Summary must have exactly 15 sentences. Return ONLY valid JSON with keys \"introduction\" (an array of 4-6 individual sentences) and \"summarySentences\" (an array of exactly 15 individual sentences, in paragraph order). No markdown fences or extra commentary.",
       JSON.stringify(input),
     ].join("\n\n");
 
     try {
-      const result = await env.AI.run("@cf/ibm-granite/granite-4.0-h-micro", {
+      const requestAI = (content: string) => env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
         messages: [
           {
             role: "system",
-            content: "Write only factual formal project reports based on supplied notes. Never invent or assume facts. Never mention themes, sponsors, or areas of focus in the introduction or projectSections; they may appear only briefly in the 1-2 sentence summary. Silently correct spelling, grammar, and capitalization. Return only the exact requested JSON structure; use empty strings for unsupported projectSections.",
+            content: "Write strictly formal, polished reports from supplied notes. Correct typos and grammar silently. The Introduction has 4-6 sentences. The Summary has exactly 15 sentences, grouped by the Worker into 3 paragraphs of 5. Reasonably explain common benefits of the stated activity, but never invent event-specific details. Mention themes and sponsors only in up to two Summary sentences. Follow the user's exact JSON format.",
           },
-          { role: "user", content: prompt },
+          { role: "user", content },
         ],
         max_tokens: MAX_OUTPUT_TOKENS,
         temperature: 0.1,
+        response_format: { type: "json_object" },
+        chat_template_kwargs: { enable_thinking: false },
       });
-      const rawOutput = result.response ?? result.choices?.[0]?.message?.content;
+      let result = await requestAI(prompt);
+      let rawOutput = aiOutput(result);
       if (rawOutput === undefined || rawOutput === null || rawOutput === "") {
+        console.error("Workers AI returned an empty report:", {
+          resultKeys: Object.keys(result),
+          responseType: typeof result.response,
+          choicesCount: result.choices?.length ?? 0,
+          firstChoiceKeys: result.choices?.[0] ? Object.keys(result.choices[0]) : [],
+          firstMessageKeys: result.choices?.[0]?.message ? Object.keys(result.choices[0].message) : [],
+          finishReason: result.choices?.[0]?.finish_reason,
+          outputTokens: result.usage?.completion_tokens,
+        });
         return json({ error: { code: "ai_unavailable", message: "The AI service returned no report." } }, 502, headers);
       }
-      const generated = parseGeneratedResponse(rawOutput, input);
+      let generated = parseGeneratedResponse(rawOutput, input);
+      if (!generated) {
+        result = await requestAI([
+          "Rewrite the draft below so it strictly follows the requested format. Use exactly 4-6 Introduction sentences and exactly 15 Summary sentences. Correct all spelling and grammar. Keep it formal. Do not invent event-specific facts; reasonable general benefits of the described activity are allowed. Themes and sponsors may appear in no more than 2 Summary sentences and nowhere in the Introduction.",
+          "Return valid JSON only, with introduction as an array of sentences and summarySentences as an array of exactly 15 sentences, in order for three paragraphs of five sentences each.",
+          `Report instructions and source project data:\n${prompt}`,
+          `Draft to correct:\n${typeof rawOutput === "string" ? rawOutput : JSON.stringify(rawOutput)}`,
+        ].join("\n\n"));
+        rawOutput = aiOutput(result);
+        generated = parseGeneratedResponse(rawOutput, input);
+      }
       if (!generated) {
         return json({ error: { code: "invalid_ai_response", message: "The AI response was not a valid report." } }, 502, headers);
       }
