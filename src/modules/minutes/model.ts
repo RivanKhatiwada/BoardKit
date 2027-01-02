@@ -16,6 +16,7 @@ export interface MeetingMinutes {
   time: string;
   venue: string;
   presentMembers: string[];
+  guests: string[];
   presentCount: string;
   absentCount: string;
   agendas: string[];
@@ -42,6 +43,7 @@ export const emptyMinutes = (): MeetingMinutes => ({
   time: "",
   venue: "",
   presentMembers: [""],
+  guests: [],
   presentCount: "",
   absentCount: "",
   agendas: [""],

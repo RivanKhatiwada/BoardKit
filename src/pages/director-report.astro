@@ -161,7 +161,9 @@ const base = import.meta.env.BASE_URL.endsWith("/")
           <div class="d-action-grid">
             <button type="button" class="d-btn d-btn-quiet" id="director-save">✓ Save draft</button>
             <button type="button" class="d-btn d-btn-primary" id="director-export">↗ Export PDF</button>
+            <button type="button" class="d-btn d-btn-quiet drive-save-button" id="drive-save">Save to Google Drive</button>
           </div>
+          <p class="drive-save-status" id="drive-save-status" role="status" aria-live="polite"></p>
           <p class="d-footnote">Draft previews stay live anytime. Both signatures and at least one project row are required before exporting PDF. Enable background graphics when saving PDF.</p>
         </section>
       </div>

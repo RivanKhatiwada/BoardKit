@@ -87,7 +87,7 @@ const base = import.meta.env.BASE_URL.endsWith("/")
               <div class="m-rows" id="member-rows"></div>
               <dialog class="m-paste-dialog" id="member-list-dialog" aria-labelledby="member-list-title">
                 <h3 id="member-list-title">Paste present members</h3>
-                <p>Paste one name per line. Numbering and bullets will be removed.</p>
+                <p id="member-list-description">Paste one name per line. Numbering and bullets will be removed.</p>
                 <textarea id="member-list-input" rows="8" aria-label="Pasted member names" placeholder={"1. Itr. Alex Smith - Secretary\n2. Itr. Jamie Lee - Treasurer"}></textarea>
                 <small class="m-hint" id="member-list-status" role="status"></small>
                 <div class="m-paste-actions">
@@ -108,6 +108,14 @@ const base = import.meta.env.BASE_URL.endsWith("/")
                   <small class="m-error" data-error="absentCount"></small>
                 </label>
               </div>
+              <div class="m-list-header m-guests-header">
+                <span class="m-list-label">Guests</span>
+                <div class="m-list-actions">
+                  <button type="button" class="text-btn" id="paste-guests">Paste a list</button>
+                  <button type="button" class="text-btn" id="add-guest">＋ Add guest</button>
+                </div>
+              </div>
+              <div class="m-rows" id="guest-rows"></div>
             </details>
 
             <details class="m-card" open>
@@ -209,7 +217,9 @@ const base = import.meta.env.BASE_URL.endsWith("/")
           <div class="m-action-grid">
             <button type="button" class="m-btn m-btn-quiet" id="minutes-save">✓ Save draft</button>
             <button type="button" class="m-btn m-btn-primary" id="minutes-export">↗ Export PDF</button>
+            <button type="button" class="m-btn m-btn-quiet drive-save-button" id="drive-save">Save to Google Drive</button>
           </div>
+          <p class="drive-save-status" id="drive-save-status" role="status" aria-live="polite"></p>
           <p class="m-footnote">Draft previews stay live anytime. Both Secretary and President/Chair signatures are required before exporting PDF.</p>
         </section>
       </div>
@@ -220,6 +230,7 @@ const base = import.meta.env.BASE_URL.endsWith("/")
         <div>
           <span class="m-eyebrow">LIVE A4 PREVIEW</span>
           <h1>Meeting minutes</h1>
+          <p class="m-edit-hint">Click any underlined report text to edit it directly.</p>
         </div>
         <span class="minutes-badge" id="minutes-finalize-badge">Draft</span>
       </div>

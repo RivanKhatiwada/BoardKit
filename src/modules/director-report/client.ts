@@ -9,6 +9,7 @@ import {
   type SignatureMode,
 } from "./model";
 import { ordinalDate } from "../ordinal-date";
+import { bindGoogleDriveSave } from "../google-drive";
 import { clearDirectorDraft, loadDirectorDraft, saveDirectorDraft } from "./storage";
 
 const A4_WIDTH_PX = 793.7;
@@ -579,6 +580,22 @@ if (form) {
       return;
     }
     window.print();
+  });
+
+  bindGoogleDriveSave({
+    button: byId<HTMLButtonElement>("drive-save"),
+    preview,
+    pageSelector: ".director-page",
+    filename: () => `${draft.committee} Director Report.pdf`,
+    validate: () => {
+      readForm();
+      renderPreview();
+      return validate();
+    },
+    status: byId("drive-save-status"),
+    onInvalid: () => {
+      if (window.innerWidth < 1024) setMobileTab("sign");
+    },
   });
 
   byId("director-clear").addEventListener("click", () => {

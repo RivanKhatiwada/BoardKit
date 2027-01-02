@@ -154,7 +154,9 @@ const base = import.meta.env.BASE_URL.endsWith("/")
             <button type="button" class="button button-quiet" id="undo-edit" disabled><span aria-hidden="true">↶</span><span>Undo edit</span></button>
             <button type="button" class="button button-quiet" id="save-draft"><span aria-hidden="true">✓</span><span>Save draft</span></button>
             <button type="button" class="button button-primary span-two" id="print-report"><span aria-hidden="true">↗</span><span>Export PDF</span></button>
+            <button type="button" class="button button-quiet span-two drive-save-button" id="drive-save">Save to Google Drive</button>
           </div>
+          <p class="drive-save-status" id="drive-save-status" role="status" aria-live="polite"></p>
           <p class="form-footnote"><span aria-hidden="true">◉</span> Drafts stay on this device. Enable background graphics when saving PDF.</p>
         </section>
       </div>

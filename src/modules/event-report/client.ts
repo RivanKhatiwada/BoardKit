@@ -10,6 +10,7 @@ import {
   type Guest,
 } from "./model";
 import { ordinalDate } from "../ordinal-date";
+import { bindGoogleDriveSave } from "../google-drive";
 import { deleteDraft, loadDraft, saveDraft } from "./storage";
 
 const A4_WIDTH_PX = 793.7;
@@ -1048,6 +1049,20 @@ if (form) {
       console.error("A report image could not be prepared for printing.", error);
       window.alert("A report image could not be prepared. Please re-upload the letterhead or photos and try again.");
     }
+  });
+
+  bindGoogleDriveSave({
+    button: byId<HTMLButtonElement>("drive-save"),
+    preview: pages,
+    pageSelector: ".report-page",
+    filename: () => `${draft.eventTitle || "Project report"}.pdf`,
+    validate: () => {
+      draft = readForm();
+      renderPreview();
+      return validate();
+    },
+    status: byId("drive-save-status"),
+    onInvalid: () => setMobileTab("edit"),
   });
 
   byId("clear-draft").addEventListener("click", async () => {

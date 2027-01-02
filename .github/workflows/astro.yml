@@ -69,6 +69,7 @@ jobs:
       - name: Build with Astro
         env:
           PUBLIC_AI_PROXY_URL: https://boardkit-ai.rivankhatiwada.workers.dev
+          PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.PUBLIC_GOOGLE_CLIENT_ID }}
         run: |
           ${{ steps.detect-package-manager.outputs.runner }} astro build \
             --site "${{ steps.pages.outputs.origin }}" \
