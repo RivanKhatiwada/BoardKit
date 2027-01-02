@@ -94,9 +94,79 @@ if (form) {
     const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     const available = Math.max(260, stage.clientWidth - pad);
     const scale = Math.min(1, available / A4_WIDTH_PX);
-    sheetWrap.style.setProperty("--sheet-scale", scale.toFixed(4));
+    const gap = Math.round(20 * scale);
+    const slots = preview.querySelectorAll<HTMLElement>(".minutes-page-slot");
+    slots.forEach((slot) => {
+      slot.style.setProperty("--sheet-scale", scale.toFixed(4));
+      slot.style.width = `${Math.round(A4_WIDTH_PX * scale)}px`;
+      slot.style.height = `${Math.round(A4_HEIGHT_PX * scale)}px`;
+    });
+    preview.style.gap = `${gap}px`;
     sheetWrap.style.width = `${Math.round(A4_WIDTH_PX * scale)}px`;
-    sheetWrap.style.height = `${Math.round(A4_HEIGHT_PX * scale)}px`;
+    sheetWrap.style.height = `${slots.length * Math.round(A4_HEIGHT_PX * scale) + Math.max(0, slots.length - 1) * gap}px`;
+  }
+
+  function addPage(): HTMLElement {
+    const slot = document.createElement("div");
+    slot.className = "minutes-page-slot";
+
+    const page = document.createElement("article");
+    page.className = "minutes-page";
+    page.setAttribute("aria-label", "Meeting minutes A4 page");
+
+    const body = document.createElement("div");
+    body.className = "doc-inner";
+    page.append(body);
+    slot.append(page);
+    preview.append(slot);
+    return body;
+  }
+
+  function addBlock(body: HTMLElement, block: HTMLElement): HTMLElement {
+    body.append(block);
+    if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
+      block.remove();
+      body = addPage();
+      body.append(block);
+    }
+    return body;
+  }
+
+  function addListSection(body: HTMLElement, section: HTMLElement): HTMLElement {
+    const list = section.querySelector<HTMLOListElement>("ol");
+    if (!list) return addBlock(body, section);
+
+    const prefix = Array.from(section.children).filter((child) => child !== list);
+    const makeContinuation = (start: number): { section: HTMLElement; list: HTMLOListElement } => {
+      const continuedSection = section.cloneNode(false) as HTMLElement;
+      prefix.forEach((child) => continuedSection.append(child.cloneNode(true)));
+      const continuedList = list.cloneNode(false) as HTMLOListElement;
+      continuedList.start = start;
+      continuedSection.append(continuedList);
+      return { section: continuedSection, list: continuedList };
+    };
+
+    let currentSection = section.cloneNode(false) as HTMLElement;
+    prefix.forEach((child) => currentSection.append(child.cloneNode(true)));
+    let currentList = list.cloneNode(false) as HTMLOListElement;
+    currentSection.append(currentList);
+    body.append(currentSection);
+
+    Array.from(list.children).forEach((item, index) => {
+      const copy = item.cloneNode(true);
+      currentList.append(copy);
+      if (body.scrollHeight <= body.clientHeight + 1) return;
+
+      currentList.removeChild(copy);
+      if (currentList.children.length === 0) currentSection.remove();
+      body = addPage();
+      const continuation = makeContinuation(list.start + index);
+      currentSection = continuation.section;
+      currentList = continuation.list;
+      body.append(currentSection);
+      currentList.append(item.cloneNode(true));
+    });
+    return body;
   }
 
   function drawListEditor(
@@ -217,6 +287,19 @@ if (form) {
   }
 
   function renderPreview(): void {
+    const stage = preview.closest<HTMLElement>(".minutes-stage");
+    const previousDisplay = stage?.style.display ?? "";
+    const wasHidden = stage !== null && window.getComputedStyle(stage).display === "none";
+    if (wasHidden) stage.style.display = "block";
+
+    try {
+      renderPreviewContent();
+    } finally {
+      if (wasHidden && stage) stage.style.display = previousDisplay;
+    }
+  }
+
+  function renderPreviewContent(): void {
     const doc = document.createElement("div");
     doc.className = "doc-inner";
     const clubDisplay = draft.clubName || "Devbhumi";
@@ -265,11 +348,11 @@ if (form) {
     divider.className = "doc-divider";
     doc.append(divider);
 
-    // Attendence section (matching render spelling & hierarchy)
+    // Attendance section
     const attendance = document.createElement("section");
     attendance.className = "doc-section";
     const attHeading = document.createElement("h3");
-    attHeading.textContent = "Attendence";
+    attHeading.textContent = "Attendance";
     const membersSub = document.createElement("p");
     membersSub.className = "doc-subheading";
     membersSub.textContent = "Present members:";
@@ -296,16 +379,16 @@ if (form) {
       absentP.textContent = `Absent: ${draft.absentCount || "___"}`;
       counts.append(absentP);
     }
-    attendance.append(counts);
     doc.append(attendance);
+    doc.append(counts);
 
-    const guestSection = document.createElement("section");
-    guestSection.className = "doc-section";
-    const guestHeading = document.createElement("h3");
-    guestHeading.textContent = "Guests:";
-    guestSection.append(guestHeading);
     const guests = draft.guests.map((name) => name.trim()).filter(Boolean);
     if (guests.length) {
+      const guestSection = document.createElement("section");
+      guestSection.className = "doc-section";
+      const guestHeading = document.createElement("h3");
+      guestHeading.textContent = "Guests:";
+      guestSection.append(guestHeading);
       const guestList = document.createElement("ol");
       guests.forEach((name) => {
         const li = document.createElement("li");
@@ -313,8 +396,8 @@ if (form) {
         guestList.append(li);
       });
       guestSection.append(guestList);
+      doc.append(guestSection);
     }
-    doc.append(guestSection);
 
     // Agendas:
     const agendas = draft.agendas.map((a) => a.trim()).filter(Boolean);
@@ -393,7 +476,13 @@ if (form) {
     signOff.append(secCol, appCol);
     doc.append(signOff);
 
-    preview.replaceChildren(doc);
+    preview.replaceChildren();
+    let body = addPage();
+    Array.from(doc.children).forEach((block) => {
+      body = block.matches(".doc-section")
+        ? addListSection(body, block as HTMLElement)
+        : addBlock(body, block as HTMLElement);
+    });
     updateFinalizeBadge();
     applyScale();
   }

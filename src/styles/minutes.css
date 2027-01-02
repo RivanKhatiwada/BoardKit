@@ -329,23 +329,33 @@ summary.m-section-title::after {
 }
 
 .minutes-sheet-wrap {
-  --sheet-scale: 1;
   position: relative;
   width: 210mm;
   height: 297mm;
 }
-.minutes-page {
+.minutes-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+.minutes-page-slot {
+  position: relative;
+  flex: 0 0 auto;
   width: 210mm;
-  min-height: 297mm;
+  height: 297mm;
+}
+.minutes-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 210mm;
+  height: 297mm;
+  box-sizing: border-box;
+  overflow: hidden;
   padding: 20mm 22mm;
   border: 1px solid #2a3b31;
-  background: repeating-linear-gradient(
-    to bottom,
-    #ffffff 0,
-    #ffffff calc(297mm - 1px),
-    #dfe3df calc(297mm - 1px),
-    #dfe3df 297mm
-  );
+  background: #ffffff;
   color: #111827;
   box-shadow: 0 10px 30px #00000044;
   transform: scale(var(--sheet-scale, 1));
@@ -357,8 +367,10 @@ summary.m-section-title::after {
 .doc-inner {
   display: flex;
   flex-direction: column;
-  min-height: 257mm;
+  height: 257mm;
+  overflow: hidden;
 }
+.doc-inner > * { flex-shrink: 0; }
 .doc-header {
   text-align: center;
   margin-bottom: 14pt;
@@ -519,7 +531,16 @@ summary.m-section-title::after {
   .minutes-panel, .minutes-stage-header, .minutes-mobile-nav { display: none !important; }
   .minutes-stage { display: block !important; padding: 0 !important; }
   .minutes-sheet-wrap { width: auto !important; height: auto !important; }
+  .minutes-pages { display: block; }
+  .minutes-page-slot {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    break-inside: avoid;
+  }
+  .minutes-page-slot:not(:last-child) { break-after: page; }
   .minutes-page {
+    position: relative;
     width: auto !important;
     min-height: 257mm !important;
     height: auto !important;
@@ -527,11 +548,12 @@ summary.m-section-title::after {
     border: 0 !important;
     box-shadow: none !important;
     transform: none !important;
+    overflow: visible;
     background: #ffffff !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  .doc-inner { display: block; min-height: 0; }
+  .doc-inner { display: block; height: auto; min-height: 0; overflow: visible; }
   .doc-signatures { margin-top: 26pt; padding-top: 0; }
   .doc-editable { border: 0; background: transparent !important; outline: 0 !important; }
   .doc-section li { break-inside: avoid; }
